@@ -6,12 +6,13 @@ import { dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const directory = join(root, 'dist');
+const buildOutput = '.cloudflare/output/v1/workers/default/assets';
+const directory = join(root, buildOutput);
 const account = 'c684f1b0cb407b11feb11285da2eeaca';
 const project = 'stemify-audio';
 const mime = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'application/javascript',
   '.mjs': 'application/javascript', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.svg': 'image/svg+xml',
-  '.txt': 'text/plain; charset=utf-8', '.zip': 'application/zip', '.json': 'application/json' };
+  '.ttf': 'font/ttf', '.jpg': 'image/jpeg', '.txt': 'text/plain; charset=utf-8', '.zip': 'application/zip', '.json': 'application/json' };
 const files = [];
 async function walk(folder) {
   for (const entry of await readdir(folder, { withFileTypes: true })) {
@@ -19,7 +20,7 @@ async function walk(folder) {
     const path = join(folder, entry.name);
     if (entry.isDirectory()) await walk(path);
     else if (!['_headers', '_redirects'].includes(entry.name)) {
-      if (entry.name === '_worker.js') throw new Error('This deployer only publishes the static on-device application.');
+      if (entry.name === '_worker.js') throw new Error('The Pages proxy must come from its reviewed source file.');
       const size = (await stat(path)).size;
       if (size > 25 * 1024 ** 2) throw new Error(`Asset exceeds Pages limit: ${relative(directory, path)}`);
       const bytes = await readFile(path), contentType = mime[extname(path)] || 'application/octet-stream';
@@ -31,6 +32,7 @@ async function walk(folder) {
 await walk(directory);
 if (!files.some(file => file.name === '/index.html') || files.length > 20000) throw new Error('Invalid static build.');
 console.log(JSON.stringify({ project, files: files.length, totalBytes: files.reduce((sum, file) => sum + file.size, 0), dryRun: process.argv.includes('--dry-run') }));
+const worker = await readFile(join(root, 'deploy/stemify-audio/pages-worker.mjs'));
 if (process.argv.includes('--dry-run')) process.exit(0);
 
 let token = process.env.CLOUDFLARE_API_TOKEN;
@@ -76,9 +78,10 @@ await api('/pages/assets/upsert-hashes', jwt, json({ hashes: files.map(file => f
 const form = new FormData();
 form.set('manifest', JSON.stringify(Object.fromEntries(files.map(file => [file.name, file.hash]))));
 form.set('branch', 'main');
-form.set('commit_message', 'Independent Stemify deployment for stemify.arnv.in');
+form.set('commit_message', 'Publish Stemify with the shared YouTube backend');
 form.set('commit_dirty', 'true');
-form.set('pages_build_output_dir', 'dist');
+form.set('pages_build_output_dir', buildOutput);
+form.set('_worker.js', new Blob([worker], { type: 'application/javascript+module' }), '_worker.js');
 for (const name of ['_headers', '_redirects']) {
   try { form.set(name, new Blob([await readFile(join(directory, name))]), name); }
   catch (error) { if (error.code !== 'ENOENT') throw error; }

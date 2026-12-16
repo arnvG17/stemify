@@ -1,9 +1,20 @@
 # Stemify deployment
 
-Live: https://stemify.kriv.workers.dev
+Live: https://stemify.arnv.in and https://stemify.kriv.workers.dev
 
 Cloudflare Workers Static Assets, worker `stemify`, updated 2026-12-16.
-Current version: `437b75b2-3d74-4a3b-8cf6-56b22e9c650a`.
+Current Worker version: `4a237c17-0689-4e01-b5c8-58989c337b60`.
+Current Pages deployment: `e90c5341-8e48-48a8-8067-624ae5fb1730`.
+
+## YouTube downloader sections and MP3 artwork
+
+The fourth and fifth studio tabs are YT → MP3 and YT → MP4. Home-page shortcuts open the same routes. MP3 displays a video thumbnail and embeds that JPEG as ID3v2.3 front-cover art in the saved track, retaining common source metadata and the original encoded audio. Save again reuses the tagged file. MP4 remains connected to the best-effort FreeAPI service; its retrieval problem is deferred at the user's request.
+
+`npm run deploy` now publishes both destinations. The custom `stemify.arnv.in` hostname uses the existing `stemify-audio` Pages project because its zone is managed outside this Cloudflare account. Pages publishes the same browser assets plus a small reviewed API proxy to the kriv Worker. No DNS migration is needed. The kriv Worker keeps its existing Assets and Rate Limit bindings.
+
+The thumbnail endpoint accepts only an eleven-character video identifier, fetches a fixed YouTube JPEG address and bounds the transfer at 2 MiB. Cover-art writing uses browser-id3-writer 6.4.0; its MIT notice is published with the app.
+
+The production build, both deployment dry runs, 99 unit/runtime tests and 20 focused browser checks passed. The MP3 browser check reads the embedded JPEG and compares decoded PCM against the original audio sample for sample. Live Chrome checks at 390 px succeeded on both hostnames: the public example downloaded as a 782,398-byte MP3 with a matching 15,921-byte front-cover JPEG, title metadata and a 19.032-second duration. Both pages showed the thumbnail, with no page errors. Reports: `experiments/results/downloaders-stemify.arnv.in.json` and `experiments/results/downloaders-stemify.kriv.workers.dev.json`.
 
 ## Phone ten-minute limit and original-audio downloader — published
 

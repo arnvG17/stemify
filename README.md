@@ -303,6 +303,8 @@ YouTube import sends the selected public link through the site's Worker to Sampl
 
 The fourth and fifth studio tabs are **YT → MP3** (`#yt-mp3`) and **YT → MP4** (`#yt-mp4`). Both also have home-page shortcuts. These sections save the source without loading an audio tool or a separation model; Save again reuses the retrieved file. Leaving the section cancels its pending request.
 
+YT → MP3 previews the video thumbnail and embeds that same JPEG in the downloaded track as ID3v2.3 front-cover artwork. It preserves the MP3 audio without re-encoding and retains the title, artist and album when supplied. Thumbnail requests use the site's same-origin proxy to YouTube's image CDN.
+
 MP3 uses the existing Samplecut route described below. MP4 uses `POST /api/youtube/video`, which resolves the normalized public YouTube URL through [FreeAPI's documented AllDL API](https://freeapi.pro/alldl), then streams a `video/mp4` file to the browser with a 300 MiB size limit. The Worker follows only HTTPS media addresses on FreeAPI or YouTube's media CDN and validates every redirect. The video API currently reports invalid upstream YouTube responses on the tested public examples; successful fresh MP4 retrieval has not been verified. The UI reports provider failures and permits retry.
 
 Paste a public video link and choose **Load Link** on the hero or **Import audio** in a tool. No helper installation, pairing, API key or YouTube developer account is required.

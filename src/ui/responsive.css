@@ -80,6 +80,9 @@
   .downloader-input-row .primary-button { flex: 1; }
   .downloader-result { padding: 16px; flex-wrap: wrap; }
   .downloader-result .secondary-button { width: 100%; justify-content: center; }
+  .downloader-thumbnail { flex-direction: column; align-items: stretch; gap: 16px; padding: 12px; }
+  .downloader-thumbnail img { width: 100%; }
+  .downloader-thumbnail strong { font-size: 16px; }
   .tool-tab { min-width: 0; min-height: 44px; gap: 6px; padding: 10px 8px; font-size: 12px; }
   .tool-tab svg { width: 16px; flex-shrink: 0; }
   .tool-tab span { min-width: 0; }

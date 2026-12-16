@@ -20,6 +20,7 @@ const projects = [
     items: [
       ['React / React DOM', 'react/react', 'Renders the interface and keeps controls in sync with the current song and mixer.'],
       ['music-metadata', 'Borewit/music-metadata', 'Reads audio-file metadata before processing.'],
+      ['Browser ID3 Writer', 'egoroof/browser-id3-writer', 'Embeds the YouTube video thumbnail as front-cover artwork in downloaded MP3 files.'],
       ['hash-wasm', 'Daninet/hash-wasm', 'Checks model downloads against their pinned SHA-256 fingerprint.'],
       ['wasm-media-encoders / LAME', 'arseneyr/wasm-media-encoders', 'Encodes MP3 audio in a local worker. WAV and MP3 are downloaded as individual audio files.'],
       ['Phosphor', 'phosphor-icons/react', 'Provides the duotone audio and interface icons selected from the 21st.dev catalogue.'],

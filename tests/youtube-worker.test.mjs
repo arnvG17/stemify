@@ -122,4 +122,20 @@ describe('hosted audio API through the Workers runtime', () => {
     replies.push(videoInfo(), new Response('<html>error</html>', { headers: { 'Content-Type': 'text/html' } }));
     expect((await videoRequest()).status).toBe(502);
   });
+  it('serves a bounded same-origin JPEG from a fixed YouTube thumbnail address', async () => {
+    const jpeg = await readFile('tests/fixtures/thumbnail.jpg');
+    replies.push(new Response(jpeg, { headers: { 'Content-Type': 'image/jpeg' } }));
+    const response = await runtime.dispatchFetch('https://stemify.example/api/youtube/thumbnail?id=jNQXAC9IVRw');
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Type')).toBe('image/jpeg');
+    expect(response.headers.get('Cross-Origin-Resource-Policy')).toBe('same-origin');
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(new Uint8Array(jpeg));
+    expect(requests[0].url).toBe('https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg');
+    expect(requests[0].headers.cookie).toBeUndefined();
+  });
+  it('rejects invalid thumbnail identifiers without calling an upstream URL', async () => {
+    expect((await runtime.dispatchFetch('https://stemify.example/api/youtube/thumbnail?id=../private')).status).toBe(400);
+    expect((await runtime.dispatchFetch('https://stemify.example/api/youtube/thumbnail?id=https://untrusted.example')).status).toBe(400);
+    expect(requests).toHaveLength(0);
+  });
 });

@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 const root = resolve(import.meta.dirname, '..');
 const target = resolve(root, 'public/runtime');
 await mkdir(target, { recursive: true });
+await copyFile(resolve(root, 'node_modules/browser-id3-writer/LICENSE.md'), resolve(root, 'public/licenses/browser-id3-writer.txt'));
 const ort = resolve(root, 'node_modules/onnxruntime-web/dist');
 for (const file of await readdir(target)) if (/^ort-wasm-simd-threaded(?:\.(?:asyncify|jsep|jspi))?(?:\.\d+)?\.(?:wasm|mjs)(?:\.br)?$/.test(file)) await unlink(resolve(target, file));
 const runtimeName = 'ort-wasm-simd-threaded.asyncify';

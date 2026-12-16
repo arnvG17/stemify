@@ -6,6 +6,7 @@ export default defineConfig({
     name: 'stemify',
     entrypoint: './server/worker.ts',
     compatibilityDate: '2026-12-15',
+    workersDev: true,
     env: {
       ASSETS: bindings.assets(),
       YOUTUBE_LIMIT: bindings.rateLimit({ namespace: '1001', simple: { limit: 6, period: 60 } }),

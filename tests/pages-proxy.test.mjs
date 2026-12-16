@@ -1,0 +1,20 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import proxy from '../deploy/stemify-audio/pages-worker.mjs';
+
+afterEach(() => vi.unstubAllGlobals());
+it('serves Pages assets and forwards only YouTube requests to the fixed backend without private headers', async () => {
+  const assets = { fetch: vi.fn().mockResolvedValue(new Response('asset')) };
+  expect(await (await proxy.fetch(new Request('https://stemify.arnv.in/'), { ASSETS: assets })).text()).toBe('asset');
+  const upstream = vi.fn().mockResolvedValue(new Response('mp3', { headers: { 'Content-Type': 'audio/mpeg' } })); vi.stubGlobal('fetch', upstream);
+  const response = await proxy.fetch(new Request('https://stemify.arnv.in/api/youtube/import', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://stemify.arnv.in', Cookie: 'private', Authorization: 'private' }, body: '{"url":"https://youtu.be/jNQXAC9IVRw"}' }), {});
+  expect(await response.text()).toBe('mp3');
+  const [target, options] = upstream.mock.calls[0];
+  expect(target).toBe('https://stemify.kriv.workers.dev/api/youtube/import');
+  expect(options.headers.get('Origin')).toBe('https://stemify.kriv.workers.dev');
+  expect(options.headers.has('Cookie')).toBe(false); expect(options.headers.has('Authorization')).toBe(false);
+});
+it('rejects cross-site API calls before forwarding to the shared backend', async () => {
+  const upstream = vi.fn(); vi.stubGlobal('fetch', upstream);
+  const response = await proxy.fetch(new Request('https://stemify.arnv.in/api/youtube/video', { headers: { Origin: 'https://untrusted.example' } }), {});
+  expect(response.status).toBe(403); expect(upstream).not.toHaveBeenCalled();
+});

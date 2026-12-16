@@ -51,3 +51,5 @@ MP3 uses the unmodified wasm-media-encoders 0.7.0 package and its standalone `wa
 Corresponding encoder source and build instructions: https://github.com/arseneyr/wasm-media-encoders/tree/v0.7.0 (Makefile, wrapper, and LAME submodule). LAME source: https://github.com/arseneyr/lame. To replace the encoder, rebuild it with that upstream recipe, replace the npm package WASM asset, and rebuild Stemify. The application source and lockfile describe the complete calling interface; this task does not change upstream DSP or encoder source. Preserve these sources and notices when redistributing a built application.
 
 zip.js remains a build dependency for packaging the optional YouTube helper source installer. It is no longer used for browser audio exports.
+
+YouTube MP3 cover art uses browser-id3-writer 6.4.0 (MIT), bundled in the browser. Its notice is included at `public/licenses/browser-id3-writer.txt`. The thumbnail is stored in an ID3v2.3 front-cover frame; audio is not re-encoded.

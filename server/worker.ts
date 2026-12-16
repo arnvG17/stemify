@@ -103,12 +103,31 @@ async function downloadVideo(video: string, signal: AbortSignal): Promise<Respon
   return new Response(response.body.pipeThrough(limited), { headers });
 }
 
+async function thumbnail(request: Request, id: string | null): Promise<Response> {
+  if (request.method !== 'GET') return json(405, 'Use GET for a video thumbnail.');
+  if (!id || !/^[A-Za-z0-9_-]{11}$/.test(id)) return json(400, 'Choose one YouTube video.');
+  const response = await fetch(`https://i.ytimg.com/vi/${id}/hqdefault.jpg`, { redirect: 'manual', signal: AbortSignal.any([request.signal, AbortSignal.timeout(12_000)]) });
+  const length = Number(response.headers.get('Content-Length'));
+  if (!response.ok || !response.body || !response.headers.get('Content-Type')?.startsWith('image/jpeg') || length > 2 * 1024 * 1024) { await response.body?.cancel(); return json(404, 'Video thumbnail unavailable.'); }
+  let received = 0;
+  const limited = new TransformStream<Uint8Array, Uint8Array>({ transform(chunk, controller) {
+    received += chunk.byteLength;
+    if (received > 2 * 1024 * 1024) throw new Error('Thumbnail exceeded its size limit.');
+    controller.enqueue(chunk);
+  } });
+  return new Response(response.body.pipeThrough(limited), { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400', 'Cross-Origin-Resource-Policy': 'same-origin', 'X-Content-Type-Options': 'nosniff' } });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname !== '/api/youtube' && !url.pathname.startsWith('/api/youtube/')) return env.ASSETS.fetch(request);
     const origin = request.headers.get('Origin');
     if ((origin && origin !== url.origin) || request.headers.get('Sec-Fetch-Site') === 'cross-site') return json(403, 'Open Stemify to download a YouTube video.');
+    if (url.pathname === '/api/youtube/thumbnail') {
+      try { return await thumbnail(request, url.searchParams.get('id')); }
+      catch { return json(503, 'Video thumbnail unavailable.'); }
+    }
     const videoDownload = url.pathname === '/api/youtube/video';
     if (url.pathname !== '/api/youtube/import' && !videoDownload) return json(404, 'Download endpoint not found.');
     if (request.method !== 'POST') return json(405, 'Use POST to download media.');

@@ -16,7 +16,7 @@
     "helper": "node helper/server.mjs",
     "helper:setup": "node helper/setup.mjs",
     "helper:pack": "node scripts/package-helper.mjs",
-    "deploy": "npm run build:deploy && cf deploy --prebuilt"
+    "deploy": "npm run build:deploy && cf deploy --prebuilt && node scripts/deploy-pages.mjs"
   },
   "dependencies": {
     "@phosphor-icons/react": "2.1.10",

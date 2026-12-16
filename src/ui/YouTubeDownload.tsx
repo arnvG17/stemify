@@ -2,14 +2,18 @@ import { useEffect, useRef, useState } from 'react';
 import { Download, FileAudio, LoaderCircle, Play, X } from './icons';
 import { importYoutubeAudio, importYoutubeVideo, normalizeYoutubeUrl } from '../import/youtube';
 import { downloadSource } from '../export/download';
+import { addYoutubeCover, youtubeThumbnail } from '../import/youtube-cover';
 
 export function YouTubeDownload({ format }: { format: 'mp3' | 'mp4' }) {
   const [url, setUrl] = useState(''), [status, setStatus] = useState(''), [error, setError] = useState('');
   const [busy, setBusy] = useState(false), [progress, setProgress] = useState<number | undefined>();
   const [file, setFile] = useState<File>();
   const controller = useRef<AbortController | undefined>(undefined), mounted = useRef(true);
-  const cache = useRef<{ url: string; file: File } | undefined>(undefined);
+  const cache = useRef<{ url: string; file: File; covered: boolean } | undefined>(undefined);
   const audio = format === 'mp3', Icon = audio ? FileAudio : Play;
+  const thumbnail = audio ? youtubeThumbnail(url) : undefined;
+  const [missingThumbnail, setMissingThumbnail] = useState(false);
+  useEffect(() => setMissingThumbnail(false), [thumbnail]);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; controller.current?.abort(); }; }, []);
   useEffect(() => {
     if (!busy) return;
@@ -25,11 +29,18 @@ export function YouTubeDownload({ format }: { format: 'mp3' | 'mp4' }) {
     setBusy(true); setError(''); setFile(undefined); setProgress(undefined); setStatus(`Preparing your ${audio ? 'audio' : 'video'}…`);
     try {
       const retrieve = audio ? importYoutubeAudio : importYoutubeVideo;
-      const source = cache.current?.url === video ? cache.current.file : await retrieve(video, cancellation.signal,
+      let source = cache.current?.url === video ? cache.current.file : await retrieve(video, cancellation.signal,
         value => { if (mounted.current && !cancellation.signal.aborted) setProgress(value); },
         () => { if (mounted.current && !cancellation.signal.aborted) setStatus(`Downloading ${format.toUpperCase()}…`); });
       if (!mounted.current || cancellation.signal.aborted) return;
-      cache.current = { url: video, file: source }; setFile(source);
+      const covered = cache.current?.url === video && cache.current.covered;
+      cache.current = { url: video, file: source, covered };
+      if (audio && !covered) {
+        setStatus('Adding the video thumbnail as cover art…');
+        source = await addYoutubeCover(source, video, cancellation.signal);
+      }
+      if (!mounted.current || cancellation.signal.aborted) return;
+      cache.current = { url: video, file: source, covered: audio }; setFile(source);
       downloadSource(source); setStatus('Your file is ready. The download has started.');
     } catch (error) {
       if (mounted.current && !cancellation.signal.aborted) { setError((error as Error).message); setStatus(''); }
@@ -46,6 +57,7 @@ export function YouTubeDownload({ format }: { format: 'mp3' | 'mp4' }) {
         {busy && <button type="button" className="icon-button" aria-label="Cancel download" onClick={() => { controller.current?.abort(); setStatus('Download cancelled.'); setProgress(undefined); }}><X size={18} /></button>}
       </div>
     </form>
+    {thumbnail && !missingThumbnail && <figure className="downloader-thumbnail"><img src={thumbnail} alt="YouTube video thumbnail" width="480" height="360" onError={() => setMissingThumbnail(true)} /><figcaption><strong>{file?.name.replace(/\.mp3$/i, '') || 'Your YouTube audio'}</strong><span>{file ? 'This thumbnail is embedded in your MP3 as cover art.' : 'This thumbnail will be saved as the MP3’s cover art.'}</span></figcaption></figure>}
     {busy && <progress aria-label="Download progress" max={1} value={progress} />}
     {status && <p className="downloader-status" role="status">{status}</p>}
     {error && <p className="youtube-error" role="alert">{error}</p>}

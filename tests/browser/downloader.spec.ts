@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { parseBuffer } from 'music-metadata';
 
 test('both downloader tabs have their own routes and fit phone and desktop layouts in both themes', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
@@ -30,6 +31,8 @@ test('both downloader tabs have their own routes and fit phone and desktop layou
 for (const format of ['mp3', 'mp4'] as const) {
   test(`saves the exact ${format.toUpperCase()} file and saves again without another provider call`, async ({ page }) => {
     const bytes = await readFile(`tests/fixtures/${format === 'mp3' ? 'tone.mp3' : 'video.mp4'}`);
+    const thumbnail = await readFile('tests/fixtures/thumbnail.jpg');
+    await page.route('**/api/youtube/thumbnail?*', route => route.fulfill({ body: thumbnail, contentType: 'image/jpeg' }));
     let calls = 0;
     await page.route(`**/api/youtube/${format === 'mp3' ? 'import' : 'video'}`, async route => {
       calls++;
@@ -42,11 +45,35 @@ for (const format of ['mp3', 'mp4'] as const) {
     await page.getByRole('button', { name: `Download ${format.toUpperCase()}`, exact: true }).click();
     const download = await saving;
     expect(download.suggestedFilename()).toBe(`Test download.${format}`);
-    expect(await readFile((await download.path())!)).toEqual(bytes);
+    const saved = await readFile((await download.path())!);
+    if (format === 'mp3') {
+      const metadata = await parseBuffer(saved, 'audio/mpeg');
+      expect(metadata.common.picture?.[0].data).toEqual(new Uint8Array(thumbnail));
+      expect(metadata.common.picture?.[0].format).toBe('image/jpeg');
+      expect(metadata.common.title).toBe('Test download');
+      const sameAudio = await page.evaluate(async ({ original, tagged }) => {
+        const context = new AudioContext();
+        try {
+          const decode = (data: string) => context.decodeAudioData(Uint8Array.from(atob(data), char => char.charCodeAt(0)).buffer);
+          const [before, after] = await Promise.all([decode(original), decode(tagged)]);
+          if (before.length !== after.length || before.numberOfChannels !== after.numberOfChannels || before.sampleRate !== after.sampleRate) return false;
+          for (let channel = 0; channel < before.numberOfChannels; channel++) {
+            const left = before.getChannelData(channel), right = after.getChannelData(channel);
+            for (let sample = 0; sample < left.length; sample++) if (left[sample] !== right[sample]) return false;
+          }
+          return true;
+        } finally { await context.close(); }
+      }, { original: bytes.toString('base64'), tagged: saved.toString('base64') });
+      expect(sameAudio).toBe(true);
+      await expect(page.getByRole('img', { name: 'YouTube video thumbnail' })).toBeVisible();
+      expect(await page.getByRole('img', { name: 'YouTube video thumbnail' }).evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(480);
+      await page.setViewportSize({ width: 390, height: 844 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    } else expect(saved).toEqual(bytes);
     await expect(page.getByRole('status')).toContainText('download has started');
     const savingAgain = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Save again', exact: true }).click();
-    expect(await readFile((await (await savingAgain).path())!)).toEqual(bytes);
+    expect(await readFile((await (await savingAgain).path())!)).toEqual(saved);
     expect(calls).toBe(1);
     await expect(page.locator('.mixer-card, .operation-card, .device-check')).toHaveCount(0);
   });

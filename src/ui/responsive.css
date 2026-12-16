@@ -1,0 +1,185 @@
+@media (min-width: 761px) and (max-width: 1100px) {
+  .studio:not(.hero-page) .topbar { display: flex; flex-wrap: wrap; gap: 12px; }
+  .studio:not(.hero-page) .tool-nav { order: 2; flex-basis: 100%; justify-content: space-between; }
+  .studio:not(.hero-page) .topbar-actions { order: 1; margin-left: auto; }
+  .hero-page .topbar { grid-template-columns: 1fr auto; }
+  .hero-page .hero-nav { grid-row: 2; grid-column: 1 / -1; justify-content: center; }
+  .hero-page .hero-topbar-actions { grid-column: 2; grid-row: 1; }
+}
+
+@media (max-width: 760px) {
+  :root {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    --page-gutter: clamp(16px, 4.5vw, 28px);
+  }
+
+  .workspace,
+  .hero-page .workspace,
+  .topbar,
+  .hero-page .topbar {
+    padding-left: max(var(--page-gutter), env(safe-area-inset-left));
+    padding-right: max(var(--page-gutter), env(safe-area-inset-right));
+  }
+
+  .hero-page .topbar {
+    min-height: 68px;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    padding-top: max(12px, env(safe-area-inset-top));
+    padding-bottom: 12px;
+  }
+
+  .hero-page .brand { font-size: 19px; }
+  .hero-page .brand-mark { width: 32px; height: 32px; }
+  .hero-nav { display: none; }
+  .hero-topbar-actions { gap: 8px; }
+  .hero-page .open-studio { min-height: 44px; font-size: 12px; padding: 12px 18px; }
+  .hero-page .page-heading { padding: 36px 0 24px; }
+  .hero-page .page-heading p { max-width: 32ch; margin-top: 16px; font-size: 16px; line-height: 1.45; }
+  .hero-upload { padding: 16px; }
+  .hero-upload-intro { gap: 12px; }
+  .hero-file-icon { width: 40px; height: 40px; }
+  .hero-upload-copy h2 { font-size: 19px; }
+  .hero-upload-copy p { font-size: 12px; }
+
+  /* 16px inputs prevent iOS from zooming the page when they receive focus. */
+  .youtube-input-row input,
+  .compact-youtube .youtube-input-row input,
+  .key-row select,
+  .device-check select {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .compact-youtube .youtube-input-row input { padding: 12px 14px; }
+  .compact-youtube .youtube-input-row .secondary-button { min-height: 44px; font-size: 12px; padding: 12px 16px; }
+  .youtube-body p { font-size: 11px; line-height: 1.8; letter-spacing: -0.04em; }
+
+  .hero-preview { padding: 16px; }
+  .hero-preview > header { flex-wrap: wrap; margin-bottom: 16px; }
+  .preview-isolation { padding-inline: 12px; }
+  .hero-preview-lane { grid-template-columns: 84px minmax(0, 1fr); gap: 8px; padding: 8px; }
+  .hero-preview-lane > span { font-size: 12px; gap: 8px; }
+  .hero-preview-lane > div { min-width: 0; padding: 4px 8px; }
+
+  .topbar { padding-top: max(12px, env(safe-area-inset-top)); gap: 12px; }
+  .topbar-actions .icon-button { width: 44px; height: 44px; }
+  .tool-nav { min-width: 0; }
+  .studio:not(.hero-page) .tool-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); flex-basis: 100%; gap: 6px; }
+  .studio:not(.hero-page) .tool-tab { min-width: 0; font-size: 11px; padding: 10px 6px; }
+  .home-downloaders { grid-template-columns: 1fr; gap: 12px; }
+  .home-downloaders > button { padding: 20px; }
+  .youtube-downloader { padding: 20px; }
+  .downloader-intro { gap: 12px; margin-bottom: 24px; }
+  .downloader-icon { width: 44px; height: 44px; border-radius: 12px; }
+  .downloader-intro h2 { font-size: 21px; }
+  .downloader-intro p { font-size: 13px; }
+  .downloader-input-row { flex-wrap: wrap; }
+  .downloader-input-row input { flex-basis: 100%; }
+  .downloader-input-row .primary-button { flex: 1; }
+  .downloader-result { padding: 16px; flex-wrap: wrap; }
+  .downloader-result .secondary-button { width: 100%; justify-content: center; }
+  .tool-tab { min-width: 0; min-height: 44px; gap: 6px; padding: 10px 8px; font-size: 12px; }
+  .tool-tab svg { width: 16px; flex-shrink: 0; }
+  .tool-tab span { min-width: 0; }
+  .page-heading { gap: 12px; }
+  .page-heading > div { min-width: 0; }
+  .page-heading h1 { font-size: clamp(44px, 11vw, 80px); }
+  .page-heading > .text-button { min-width: 44px; min-height: 44px; }
+
+  .audio-upload-card { padding: 20px; border-radius: 20px; }
+  .audio-upload-card .youtube-import { width: 100%; min-width: 0; }
+  .upload-card-actions > .primary-button,
+  .upload-card-actions .youtube-toggle { min-width: 0; white-space: normal; }
+  .drop-caption { font-size: 11px; line-height: 1.7; letter-spacing: -0.04em; }
+  .audio-upload-card > .file-hint { font-size: 11px; line-height: 1.8; letter-spacing: -0.04em; }
+  .remove-upload { width: 44px; height: 44px; }
+
+  .demo-heading h2 { line-height: 1.3; }
+  .demo-lane { grid-template-columns: 76px minmax(0, 1fr); }
+  .demo-lane label { grid-column: 1 / -1; gap: 16px; }
+  .demo-lane > span { font-size: 12px; }
+  .demo-lane output { font-size: 11px; }
+  .demo-track { flex-wrap: wrap; }
+  .demo-track .text-button { font-size: 11px; min-height: 44px; }
+  .demo-pitch button { width: 44px; height: 44px; }
+  .demo-screen > footer { font-size: 11px; }
+  .demo-screen > footer .text-button { min-height: 44px; font-size: 11px; }
+
+  /* Increase slider hit areas without changing their slim visible rails. */
+  input[type=range] { height: 28px; margin-block: 0; }
+  input.tempo-range { margin-block: 20px 8px; }
+  .tempo-card { padding: 16px; }
+  .control-heading { gap: 8px; }
+  .control-heading h2 { font-size: 18px; }
+  .control-tag { font-size: 9px; }
+  .bpm-pair { grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr); gap: 8px; }
+  .bpm-pair input { padding: 14px 10px; font-size: 28px; }
+  .tempo-presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .tempo-presets button { min-height: 44px; padding: 10px; font-size: 12px; }
+  .tempo-presets button:last-child { grid-column: 1 / -1; margin-left: 0; }
+  .key-row { grid-template-columns: minmax(0, 1.4fr) 18px minmax(0, 1fr); gap: 8px; }
+  .key-row label > div { flex-wrap: wrap; }
+  .key-row select { flex: 1 1 64px; max-width: none; padding: 8px; }
+
+  .stem-title { gap: 8px; }
+  .stem-title strong { min-width: 0; }
+  .stem-title > svg { flex-shrink: 0; }
+  .stem-switches { gap: 6px; }
+  .stem-switches button,
+  .stem-download { width: 44px; height: 44px; }
+  .stem-volume-row { gap: 8px; margin-top: 8px; }
+  .export-controls { gap: 8px; min-width: 0; }
+  .export-controls .primary-button { min-width: 0; padding: 12px; white-space: normal; }
+  .format-select select { min-width: 76px; font-size: 16px; padding: 10px; }
+  .mixer-heading p { display: block; line-height: 1.7; }
+  .mixer-footer { flex-wrap: wrap; line-height: 1.8; }
+  .mixer-footer > .text-button { min-height: 44px; }
+
+  .bottom-player { grid-template-columns: minmax(0, 1fr) 116px; gap: 12px; padding-left: max(var(--page-gutter), env(safe-area-inset-left)); padding-right: max(var(--page-gutter), env(safe-area-inset-right)); }
+  .round-play { width: 44px; height: 44px; }
+  .playback-controls { gap: 8px; }
+  .timecode { font-size: 11px; letter-spacing: -0.04em; }
+  .listening-volume { gap: 6px; }
+  .listening-volume input { min-width: 0; flex: 1; }
+  .listening-volume > svg { flex-shrink: 0; }
+  .listening-volume > span { font-size: 10px; }
+  .workspace-footer { flex-wrap: wrap; align-items: center; row-gap: 4px; }
+  .workspace-footer button { min-height: 44px; }
+
+  dialog { width: calc(100% - 32px); max-width: 560px; max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); padding: 20px; }
+  .help-dialog { max-width: 880px; }
+  .dialog-heading { gap: 8px; }
+  .dialog-heading h2 { min-width: 0; font-size: 21px; }
+  .dialog-heading .icon-button { width: 44px; height: 44px; }
+  .dialog-actions > button { flex: 1 1 100%; white-space: normal; }
+  .model-info > div { min-width: 0; }
+}
+
+@media (max-width: 480px) {
+  .hero-upload-main { align-items: stretch; flex-direction: column; gap: 12px; }
+  .hero-upload-main > button { min-height: 46px; }
+  .compact-youtube .youtube-input-row { flex-wrap: wrap; gap: 10px; }
+  .compact-youtube .youtube-input-row input { flex-basis: 100%; }
+  .compact-youtube .youtube-input-row .secondary-button { flex: 1; }
+  .tool-tab { flex-direction: column; gap: 4px; font-size: 11px; min-height: 56px; }
+  .control-tag { display: none; }
+}
+
+/* Touch devices can be wider than the phone breakpoint in landscape. */
+@media (pointer: coarse) and (min-width: 761px) and (max-width: 1000px) {
+  .youtube-input-row input,
+  .compact-youtube .youtube-input-row input,
+  .key-row select,
+  .format-select select,
+  .device-check select { min-height: 44px; font-size: 16px; }
+  input[type=range] { height: 28px; }
+  .workspace,
+  .hero-page .workspace,
+  .topbar,
+  .hero-page .topbar {
+    padding-left: max(24px, env(safe-area-inset-left));
+    padding-right: max(24px, env(safe-area-inset-right));
+  }
+}

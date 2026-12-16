@@ -1,0 +1,78 @@
+# Stemify deployment
+
+Live: https://stemify.kriv.workers.dev
+
+Cloudflare Workers Static Assets, worker `stemify`, updated 2026-12-16.
+Current version: `437b75b2-3d74-4a3b-8cf6-56b22e9c650a`.
+
+## Phone ten-minute limit and original-audio downloader — published
+
+Removed the mobile 60-second and CPU 30-second recording caps, the recovery 15-second cap and the 64 MiB Careful result cap. Eligible phones now accept the same ten-minute, 300 MiB recordings and 1 GiB results as desktops while retaining reduced-memory engine settings. Actual device memory and GPU/model requirements still apply.
+
+The YouTube form now offers Download MP3 without processing. Downloading and then importing the same link reuses the fetched File, and Download original audio remains available in the studio. The provider integration and processing-worker asset are unchanged.
+
+The full build, 84 unit/runtime tests and 12 focused browser checks passed. The duration-boundary tests accept 599.9 and 600 seconds without trimming. Download tests compare exact MP3 bytes and verify that importing/downloading the same retrieved source makes only one provider request.
+
+Real processing with emulated phone signals also completed a 90-second recording: 16 WebGPU segments, all 3,969,000 stereo samples retained, and a 31,752,058-byte vocal WAV exported with finite checked samples. There were no page errors. The pinned model, Float32 processing, 25% overlap and `htdemucs-webgpu-25-v1` profile are unchanged. This ran in desktop Chrome with phone policy/layout signals, not on a physical phone. Report: `experiments/results/long-mobile.json`.
+
+After deployment, all three phone-policy checks passed on the live site. The final live MP3 retrieval check was blocked by Samplecut reporting that YouTube was temporarily refusing its requests. This upstream availability issue is separate from the removed mobile 60-second restriction. Exact MP3 saving and source reuse passed the browser fixtures; a successful fresh live download was not observed in this update.
+
+## Phone device triage — published
+
+Automatic GPU/CPU triage, conservative phone limits, reduced inference-memory retention and recovery mode are now live. Open https://stemify.kriv.workers.dev/#stems and test with a short local audio file. The earlier phone-only release used `deploy/static/cloudflare.config.ts`; the current root deployment preserves these features and includes the YouTube API. The live page returns HTTP 200 with the required COOP/COEP/CSP headers. See [device triage](DEVICE_TRIAGE.md) for device limits and validation details.
+
+Post-deployment checks passed for all three device-policy browser scenarios and real GPU separation/playback/download of a 30-second synthetic fixture at 390 px. The first-use run took 140 seconds including the public model download and matched the existing reference outputs. No audio uploads or page errors were observed. Physical-phone memory limits remain unverified.
+
+## Hosted YouTube API update — published
+
+The importer now calls Samplecut's documented, anonymous audio API through the existing Worker at `POST /api/youtube/import`. The provider handles retrieval and MP3 conversion; the Worker validates the URL, duration and byte limits and streams the result to the browser. All Cloudflare Containers, Durable Object and Docker configuration has been removed. Visitors need no installation, pairing or API key. Stem separation, BPM, tempo, pitch and exports stay on-device.
+
+Provider documentation and contract: https://samplecut.app/developers and https://api.samplecut.app/v1/openapi.json. Its free allowance is 10 calls per 10 minutes per IP, shared by callers using the same outbound Worker IP. Availability is best effort. Provider retryability and Retry-After are respected; short waits can retry at most twice, while long waits and non-retryable errors are surfaced. No paid API key is configured.
+
+A direct live API test returned a 762,285-byte MP3 for the public 19-second example video `jNQXAC9IVRw`. The same video imported and decoded through the production preview and the published site with no page errors. All 81 unit/runtime checks, seven YouTube browser checks and three live phone/device-policy checks passed. The full build and deployment dry run passed. The deployed Worker has only Assets and Rate Limit bindings; no Container resources were provisioned.
+
+The browser checks cover MP3 decoding and transformed exports, the hero form, cancellation and tool-switch handling, invalid/unavailable links, an older static deployment's HTML response and provider rate limits. Runtime checks verify normalized provider requests, streaming, duration/body bounds, private caller-header filtering and capped retry behavior. Public provider availability and shared anonymous limits remain external dependencies.
+
+Build with `npm run build`, check with `cf deploy --prebuilt --dry-run`, and publish with `npm run deploy` (or deploy the verified output using `cf deploy --prebuilt`). Only assets deployments, including `deploy/static`, omit the API and cannot support YouTube import. Local development and production previews run the API through the Cloudflare Vite plugin; there is no separate development server to start.
+
+## Hero reference update
+
+Matched the supplied hero reference with minimal landing navigation, a compact file/link input panel, a wide green/purple/yellow/red stem illustration and three feature columns. The studio retains the animated upload card. Vocal preview visually isolates the vocal lane; the inline YouTube form exposes the existing local-helper connection workflow. The production build, 16 browser checks and Cloudflare dry run passed. The processing worker and model are unchanged.
+
+## Studio redesign update
+
+Published the hero page, interactive tool demos, Geist Sans/Mono typography, Phosphor icons, inertial scrolling and the animated upload card. The studio processes one song at a time, with individual stem downloads and a WAV/MP3 final mix. Tempo/pitch changes generate an excerpt preview; full-track transformation starts on Download.
+
+The production build and Cloudflare dry run passed. Live Chrome checks passed for the hero, all three demo routes, 390px mobile layouts, isolated worker execution and a real transformed MP3 download. COOP/COEP and CSP are present, with no browser errors in those checks. Live WebGPU separation also passed for both tools using six seconds of generated stereo audio: playback, all six individual stem WAVs, final mixed WAVs and mobile layouts were validated. The model was fetched through the production public CDN and verified by its pinned checksum.
+
+## Earlier qualification evidence
+
+The processing-profile and numerical measurements below were recorded for version `bf1abbbb-19d5-4107-9ce8-f1432d46527e`. The current processing-worker asset and pinned model profile remain unchanged.
+
+## Behavior
+
+Both separation tools keep the approved `htdemucs-webgpu-25-v1` profile: the same pinned HTDemucs weights, full precision, WebGPU and 25% overlap. BPM and tempo algorithms are unchanged. Audio remains in the browser. The optional downloadable local helper accepts the exact production origin.
+
+Cloudflare double-encoded the original precompressed GPU runtime despite its Content-Encoding header; Chrome received Brotli bytes instead of WebAssembly. The runtime is now packaged as two ordinary static files, reassembled and checked against the original binary before inference. Its SHA-256 is `ca319e9539cd0f1e291cf56074760121eaf39650f5dbf84b6e52c07f4b2944ec`; all 28,747,738 bytes are identical. Each file stays below the platform asset limit. No inference code, neural weights or audio enhancement settings changed for this fix.
+
+## Validation
+
+- Production build and Cloudflare dry run passed.
+- 51 unit/helper checks and 12 browser checks passed.
+- Live Chrome run on Intel Iris Xe completed all four stems from a 30-second generated stereo fixture, using the public model CDN and deployed runtime.
+- Outputs agree with the existing native reference at 88.2–96.4 dB numerical SNR; these values exactly match the previous local WebGPU benchmark. This measures numerical consistency, not separation quality.
+- Live Vocal Remover exported vocals byte-identical to Stem Splitter, plus a finite, aligned instrumental.
+- Live BPM analysis and tempo rendering produced the expected 282,240 stereo samples at 44.1 kHz for the test clip.
+- Desktop and 390px mobile checks passed; no page errors or non-GET audio transmissions were observed.
+- COOP, COEP, CSP and runtime content decoding were checked on the live site.
+- Credentials, recordings, model weights, diagnostic results and the optional application-source archive are absent from the deployed directory; private diagnostic paths return 404.
+
+Detailed local proof: `experiments/results/stemify-deployment.json` (ignored by Git).
+
+## Update
+
+Use Node.js 22.23 or newer. Authenticate with `npx cf auth login`, then `npm run deploy`. Configuration is in `cloudflare.config.ts`. Only `dist` is deployed. Runtime assets are generated by the package postinstall script; after changing ONNX Runtime, review its pinned checksum and rerun `node scripts/prepare-runtime.mjs`.
+
+## Resource transparency update
+
+How it works now lists 21 verified upstream GitHub projects, their roles, the pinned Hugging Face model source and verification details. The help dialog explains the GPU/CPU processing flow and local file handling. Header and footer entry points are available on desktop and mobile, with a prominent jump button to the resource list. The production build and 12 existing browser checks passed. The processing-worker asset is unchanged from the audio-validated deployment above.

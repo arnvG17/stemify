@@ -1,0 +1,16 @@
+# Isolated Python 3.11 environment; CPU torch/torchaudio installed from pytorch.org.
+torch==2.4.1+cpu
+torchaudio==2.4.1+cpu
+demucs==4.0.1
+numpy==1.26.4
+scipy==1.14.1
+soundfile==0.14.0
+onnx==1.17.0
+onnxruntime==1.31.1
+psutil==7.2.2
+einops==0.8.1
+beartype==0.18.5
+rotary-embedding-torch==0.6.5
+omegaconf==2.3.0
+ml-collections==0.1.1
+requests==2.32.3

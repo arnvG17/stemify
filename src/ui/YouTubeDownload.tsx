@@ -1,0 +1,55 @@
+import { useEffect, useRef, useState } from 'react';
+import { Download, FileAudio, LoaderCircle, Play, X } from './icons';
+import { importYoutubeAudio, importYoutubeVideo, normalizeYoutubeUrl } from '../import/youtube';
+import { downloadSource } from '../export/download';
+
+export function YouTubeDownload({ format }: { format: 'mp3' | 'mp4' }) {
+  const [url, setUrl] = useState(''), [status, setStatus] = useState(''), [error, setError] = useState('');
+  const [busy, setBusy] = useState(false), [progress, setProgress] = useState<number | undefined>();
+  const [file, setFile] = useState<File>();
+  const controller = useRef<AbortController | undefined>(undefined), mounted = useRef(true);
+  const cache = useRef<{ url: string; file: File } | undefined>(undefined);
+  const audio = format === 'mp3', Icon = audio ? FileAudio : Play;
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; controller.current?.abort(); }; }, []);
+  useEffect(() => {
+    if (!busy) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [busy]);
+  const download = async () => {
+    if (controller.current) return;
+    let video: string;
+    try { video = normalizeYoutubeUrl(url); } catch (error) { setError((error as Error).message); return; }
+    const cancellation = new AbortController(); controller.current = cancellation;
+    setBusy(true); setError(''); setFile(undefined); setProgress(undefined); setStatus(`Preparing your ${audio ? 'audio' : 'video'}…`);
+    try {
+      const retrieve = audio ? importYoutubeAudio : importYoutubeVideo;
+      const source = cache.current?.url === video ? cache.current.file : await retrieve(video, cancellation.signal,
+        value => { if (mounted.current && !cancellation.signal.aborted) setProgress(value); },
+        () => { if (mounted.current && !cancellation.signal.aborted) setStatus(`Downloading ${format.toUpperCase()}…`); });
+      if (!mounted.current || cancellation.signal.aborted) return;
+      cache.current = { url: video, file: source }; setFile(source);
+      downloadSource(source); setStatus('Your file is ready. The download has started.');
+    } catch (error) {
+      if (mounted.current && !cancellation.signal.aborted) { setError((error as Error).message); setStatus(''); }
+    } finally {
+      if (mounted.current && controller.current === cancellation) { controller.current = undefined; setBusy(false); }
+    }
+  };
+  return <section className="youtube-downloader" aria-label={`YouTube ${format.toUpperCase()} downloader`}>
+    <div className="downloader-intro"><span className="downloader-icon"><Icon size={28} /></span><div><h2>{audio ? 'Just the audio' : 'Keep the video, too'}</h2><p>{audio ? 'Save a YouTube video as an MP3. Ready to listen, share, or bring into the studio.' : 'Save a YouTube video with its audio as an MP4, ready to watch offline.'}</p></div></div>
+    <form onSubmit={event => { event.preventDefault(); void download(); }}>
+      <label htmlFor={`download-${format}`}>YouTube video link</label>
+      <div className="downloader-input-row"><input id={`download-${format}`} type="url" required placeholder="https://www.youtube.com/watch?v=…" value={url} disabled={busy} onChange={event => { setUrl(event.target.value); setError(''); setStatus(''); setFile(undefined); }} />
+        <button type="submit" className="primary-button" disabled={busy || !url.trim()}>{busy ? <LoaderCircle size={18} className="spin" /> : <Download size={18} />}{busy ? 'Downloading…' : `Download ${format.toUpperCase()}`}</button>
+        {busy && <button type="button" className="icon-button" aria-label="Cancel download" onClick={() => { controller.current?.abort(); setStatus('Download cancelled.'); setProgress(undefined); }}><X size={18} /></button>}
+      </div>
+    </form>
+    {busy && <progress aria-label="Download progress" max={1} value={progress} />}
+    {status && <p className="downloader-status" role="status">{status}</p>}
+    {error && <p className="youtube-error" role="alert">{error}</p>}
+    {file && <div className="downloader-result"><div><strong>{file.name}</strong><span>{(file.size / 1024 / 1024).toFixed(1)} MB · {format.toUpperCase()}</span></div><button className="secondary-button" onClick={() => downloadSource(file)}><Download size={16} />Save again</button></div>}
+    <p className="downloader-note">{audio ? <>Public videos up to 10 minutes. Audio provided by <a href="https://samplecut.app/developers" target="_blank" rel="noopener noreferrer">Samplecut</a>.</> : <>Public videos, up to 300 MB per download. Video provided by <a href="https://freeapi.pro/alldl" target="_blank" rel="noopener noreferrer">FreeAPI</a>.</>}</p>
+  </section>;
+}

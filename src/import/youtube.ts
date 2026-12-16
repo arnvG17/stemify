@@ -1,0 +1,56 @@
+export { normalizeYoutubeUrl } from '../../helper/youtube-url.mjs';
+export const YOUTUBE_API = '/api/youtube/import';
+const MAX_BYTES = 300 * 1024 * 1024;
+const unavailable = 'YouTube import is temporarily unavailable. Try again shortly, or upload an audio file.';
+
+export async function importYoutubeAudio(url: string, signal: AbortSignal, progress: (fraction: number | undefined) => void, downloading: () => void): Promise<File> {
+  return retrieveYoutubeFile(url, 'mp3', signal, progress, downloading);
+}
+
+export async function importYoutubeVideo(url: string, signal: AbortSignal, progress: (fraction: number | undefined) => void, downloading: () => void): Promise<File> {
+  return retrieveYoutubeFile(url, 'mp4', signal, progress, downloading);
+}
+
+async function retrieveYoutubeFile(url: string, format: 'mp3' | 'mp4', signal: AbortSignal, progress: (fraction: number | undefined) => void, downloading: () => void): Promise<File> {
+  const audio = format === 'mp3', type = audio ? 'audio/mpeg' : 'video/mp4';
+  const failure = audio ? unavailable : 'YouTube video download is temporarily unavailable. Try again shortly.';
+  let response: Response;
+  try {
+    response = await fetch(audio ? YOUTUBE_API : '/api/youtube/video', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }), signal: AbortSignal.any([signal, AbortSignal.timeout(240_000)]) });
+  } catch {
+    if (signal.aborted) throw new DOMException('Import cancelled.', 'AbortError');
+    throw new Error('Could not reach the YouTube download service. Check your connection and try again.');
+  }
+  if (!response.ok) {
+    let message = failure;
+    if (response.headers.get('Content-Type')?.includes('application/json')) {
+      const body = await response.json().catch(() => ({}));
+      if (typeof body.error === 'string') message = body.error;
+    } else await response.body?.cancel();
+    const retry = Number(response.headers.get('Retry-After'));
+    if (Number.isFinite(retry) && retry > 0) message += ` Try again in ${Math.ceil(retry)} seconds.`;
+    throw new Error(message);
+  }
+  if (!response.body || !response.headers.get('Content-Type')?.startsWith(type)) { await response.body?.cancel(); throw new Error(failure); }
+  const duration = Number(response.headers.get('X-Audio-Duration'));
+  if (audio && (!Number.isFinite(duration) || duration <= 0 || duration > 600.1)) { await response.body.cancel(); throw new Error('Choose a finished public video up to 10 minutes.'); }
+  const sizeHeader = response.headers.get('X-Audio-Bytes') ?? response.headers.get('Content-Length');
+  const total = sizeHeader === null ? undefined : Number(sizeHeader);
+  if (total !== undefined && (!Number.isSafeInteger(total) || total <= 0 || total > MAX_BYTES)) { await response.body.cancel(); throw new Error(`The ${format.toUpperCase()} exceeds the supported file size.`); }
+  downloading();
+  const reader = response.body.getReader(), chunks: Uint8Array<ArrayBuffer>[] = [];
+  let received = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read(); if (done) break;
+      received += value.length;
+      if (received > MAX_BYTES || (total !== undefined && received > total)) throw new Error('The download exceeded its size limit.');
+      chunks.push(value as Uint8Array<ArrayBuffer>); progress(total === undefined ? undefined : received / total);
+    }
+  } finally { await reader.cancel().catch(() => {}); }
+  if (!received || (total !== undefined && received !== total)) throw new Error('The file transfer stopped early. Try the link again.');
+  let title = audio ? 'YouTube audio' : 'YouTube video';
+  try { title = decodeURIComponent(response.headers.get('X-Audio-Title') || '') || title; } catch { /* Keep the fallback if a provider sends a malformed title. */ }
+  const name = title.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').slice(0, 160).trim() || 'YouTube download';
+  return new File(chunks, `${name}.${format}`, { type });
+}

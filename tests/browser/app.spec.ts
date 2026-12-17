@@ -22,8 +22,10 @@ test('opens directly into the dark single-song studio and remains usable at ever
   await page.getByRole('button', { name: 'Model settings' }).click();
   await expect(page.getByRole('dialog')).toContainText('25% overlap');
   await page.getByRole('button', { name: 'Close dialog' }).click();
-  await page.getByRole('button', { name: 'How it works', exact: true }).first().click();
-  await expect(page.getByRole('dialog')).toContainText('Signalsmith');
+  await page.getByRole('link', { name: 'How it works', exact: true }).click();
+  await expect(page).toHaveURL(/\/explain$/);
+  await expect(page.getByRole('heading', { name: 'How Stemify works.' })).toBeFocused();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -181,12 +183,33 @@ test('upload card selects and removes real files, while inertial scrolling respe
   await page.setViewportSize({ width: 390, height: 600 });
   await page.mouse.move(180, 400); await page.mouse.wheel(0, 500);
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(20);
-  await page.getByRole('button', { name: 'How it works', exact: true }).first().click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await expect(page.locator('html')).toHaveClass(/lenis-stopped/);
-  await page.getByRole('button', { name: 'Close dialog' }).click();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(page.locator('html')).not.toHaveClass(/lenis/);
+});
+
+test('opens and reloads the explainer, preserves studio audio, and supports mobile navigation', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#stems');
+  await page.getByLabel('Choose audio file').setInputFiles(song());
+  await expect(page.locator('.uploaded-audio')).toContainText('Studio song.wav');
+  await page.getByRole('link', { name: 'How it works', exact: true }).click();
+  await page.getByRole('link', { name: 'YouTube downloads', exact: true }).click();
+  await expect(page).toHaveURL(/\/explain#youtube$/);
+  await expect(page.getByRole('heading', { name: 'MP3', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'MP4', exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Back to Stemify' }).click();
+  await expect(page).toHaveURL(/#stems$/);
+  await expect(page.locator('.uploaded-audio')).toContainText('Studio song.wav');
+  await page.goBack();
+  await expect(page).toHaveURL(/\/explain#youtube$/);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Where YouTube downloads come from' })).toBeInViewport();
+  await page.getByRole('button', { name: 'Switch to light mode' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.goto('/');
+  await page.getByRole('link', { name: 'How it works', exact: true }).click();
+  await expect(page).toHaveURL(/\/explain$/);
 });
 
 test('hero uses the compact reference layout with functional isolation, link import and file selection', async ({ page }) => {

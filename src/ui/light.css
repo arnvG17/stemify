@@ -192,11 +192,9 @@
 [data-theme="light"] .round-play { background: var(--ink); color: #fff; }
 [data-theme="light"] .round-play:not(:disabled):hover { background: var(--green); }
 [data-theme="light"] dialog::backdrop { background: #1c20197a; }
-[data-theme="light"] :is(.model-info, .processing-explainer, .model-source, .source-group, .source-card) { border-color: var(--line); }
-[data-theme="light"] .source-card { background: var(--bg); }
-[data-theme="light"] :is(.source-card-title, .how-it-works dt) { color: var(--ink); }
-[data-theme="light"] :is(dialog p, dialog details, .model-info div > span, .how-it-works dd, .source-role) { color: var(--muted); }
-[data-theme="light"] :is(.status-pill, .source-repository, .model-source > a) { color: var(--green); }
+[data-theme="light"] .model-info { border-color: var(--line); }
+[data-theme="light"] :is(dialog p, dialog details, .model-info div > span) { color: var(--muted); }
+[data-theme="light"] .status-pill { color: var(--green); }
 
 @media (min-width: 1101px) {
   [data-theme="light"] .studio:not(.hero-page) .topbar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }

@@ -152,7 +152,6 @@
   .workspace-footer button { min-height: 44px; }
 
   dialog { width: calc(100% - 32px); max-width: 560px; max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); padding: 20px; }
-  .help-dialog { max-width: 880px; }
   .dialog-heading { gap: 8px; }
   .dialog-heading h2 { min-width: 0; font-size: 21px; }
   .dialog-heading .icon-button { width: 44px; height: 44px; }

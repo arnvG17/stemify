@@ -1,4 +1,4 @@
-const BINARY_BYTES = 28_747_738;
+export const BINARY_BYTES = 28_747_738;
 const BINARY_SHA256 = 'ca319e9539cd0f1e291cf56074760121eaf39650f5dbf84b6e52c07f4b2944ec';
 let pending: Promise<Uint8Array> | undefined;
 

@@ -103,33 +103,8 @@
 [data-theme="light"] .hero-upload-copy h2 { font-size: 18px; }
 [data-theme="light"] .hero-browse { min-height: 52px; padding-inline: 24px; }
 [data-theme="light"] .hero-upload .compact-youtube { margin-top: 12px; padding: 0; border: 0; text-align: center; }
-[data-theme="light"] .compact-youtube .youtube-toggle {
-  min-width: 0;
-  padding: 8px 12px;
-  border: 0;
-  background: none;
-  color: var(--green);
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-[data-theme="light"] .compact-youtube .youtube-body { margin-top: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 15px; background: var(--raised); }
 [data-theme="light"] .hero-privacy { justify-content: center; margin-top: 4px; }
 [data-theme="light"] .hero-page .notice { max-width: 632px; margin-inline: auto; }
-[data-theme="light"] .hero-preview {
-  max-width: 1000px;
-  margin: clamp(64px, 7.6vw, 112px) auto 0;
-  padding: 20px 0 0;
-  border: 0;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
-  background: none;
-}
-[data-theme="light"] .hero-preview h2 { font: 400 clamp(32px, 4vw, 50px)/1 var(--display-font); letter-spacing: -.02em; }
-[data-theme="light"] .hero-preview-lanes { gap: 0; border: 1px solid var(--line); border-radius: 15px; background: var(--raised); }
-[data-theme="light"] .hero-preview-lane { background: none; border-radius: 0; padding: 12px 16px; }
-[data-theme="light"] .hero-preview-lane + .hero-preview-lane { border-top: 1px solid var(--line); }
-[data-theme="light"] .hero-preview-lane i { background: var(--lane-tone); }
-[data-theme="light"] .hero-preview-lane > div { color: var(--lane-tone); background: color-mix(in srgb, var(--lane-tone) 9%, var(--raised)); }
 
 /* Studio, processing states, and dialogs */
 [data-theme="light"] .tool-tab { border-radius: 10px; color: var(--muted); }
@@ -207,8 +182,6 @@
   .light-hero-title em { font-size: 1em; }
   [data-theme="light"] .hero-page .page-heading p { margin-top: 20px; }
   [data-theme="light"] .hero-upload { margin-top: 24px; }
-  [data-theme="light"] .hero-preview { margin-top: 56px; }
-  [data-theme="light"] .hero-preview-lane { padding: 8px 12px; }
   [data-theme="light"] .studio:not(.hero-page) .page-heading { padding-block: 32px 24px; }
   [data-theme="light"] .studio:not(.hero-page) .page-heading h1 { font-size: clamp(48px, 11vw, 82px); }
 }

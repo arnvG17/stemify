@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
-import { ArrowRight, AudioLines, Check, CircleHelp, Download, FileAudio, HardDrive, Headphones, Mic2, Minus, Moon, Plus, RotateCcw, Settings2, ShieldCheck, SlidersHorizontal, Split, Sun, Trash2, Upload, X } from './icons';
-import { type ExportFormat, type Tool } from '../core/types';
+import { ArrowRight, AudioLines, Check, CircleHelp, Download, FileAudio, HardDrive, Headphones, House, Menu, Mic2, Minus, Moon, Plus, RotateCcw, Settings2, ShieldCheck, SlidersHorizontal, Split, Sun, Trash2, Upload, X } from './icons';
+import { DEFAULT_STUDIO_TOOL, type ExportFormat, type Tool } from '../core/types';
 import { engine, validTempo } from '../queue/engine';
 import { cachedModelIds, clearModelCache } from '../models/cache';
 import { MODELS } from '../models/registry';
@@ -10,24 +10,38 @@ import { YouTubeDownload } from './YouTubeDownload';
 import { ExplainPage } from './ExplainPage';
 import { DemoScreen } from './DemoScreen';
 import { HeroUpload } from './HeroUpload';
-import { HeroPreview } from './HeroPreview';
+import HeroAndRecorder from '../sections/hero-and-recorder/App.jsx';
+import '../sections/hero-and-recorder/style.css';
 import { AudioUploadCard } from '../components/ui/audio-upload-card';
+import { LoadingDots, LoadingLines, LoadingProgress } from '../components/ui/media-loaders';
 import { DeviceCheck } from './DeviceCheck';
 import { downloadSource } from '../export/download';
+import demoPeaks from './stem-demo-peaks.json';
 
 const tools = {
+  vocals: { label: 'Karaoke BGM', icon: Mic2, title: 'Karaoke BGM', action: 'Remove vocals' },
   stems: { label: 'Stem Splitter', icon: Split, title: 'Stem splitter', action: 'Create stems' },
-  vocals: { label: 'Vocal Remover', icon: Mic2, title: 'Vocal remover', action: 'Remove vocals' },
   tempo: { label: 'BPM & Key', icon: SlidersHorizontal, title: 'BPM & key changer', action: 'Play preview' },
 };
 const notes = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 type Section = 'home' | Tool | 'yt-mp3' | 'yt-mp4';
 const sections = { ...tools, 'yt-mp3': { label: 'YT → MP3', icon: FileAudio, title: 'YT → MP3' }, 'yt-mp4': { label: 'YT → MP4', icon: Download, title: 'YT → MP4' } };
+const studioTools = Object.keys(tools) as Tool[];
+const youtubeTools = ['yt-mp3', 'yt-mp4'] as const;
+const featureSections = [...studioTools, ...youtubeTools];
 const explainPath = '/explain';
 const isExplainPage = () => [explainPath, `${explainPath}/`, `${explainPath}.html`].includes(location.pathname);
 
-const activeSection = (): Section => { if (isExplainPage()) return 'home'; const value = location.hash.slice(1).split('?')[0]; return !value || value === 'home' ? 'home' : value === 'tempo' || value === 'vocals' || value === 'yt-mp3' || value === 'yt-mp4' ? value : 'stems'; };
+function activeSection(): Section {
+  if (isExplainPage()) return 'home';
+  const value = location.hash.slice(1).split('?')[0];
+  if (!value || value === 'home') return 'home';
+  if (value === 'vocals' || value === 'stems' || value === 'tempo' || value === 'yt-mp3' || value === 'yt-mp4') return value;
+  return DEFAULT_STUDIO_TOOL;
+}
 const themeKey = 'stemify-theme';
+const heroWave = demoPeaks.peaks[0].filter((_, index) => index % 2 === 0);
+const plainClick = (event: MouseEvent<HTMLAnchorElement>) => event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
 function savedTheme(): 'dark' | 'light' {
   try { return localStorage.getItem(themeKey) === 'light' ? 'light' : 'dark'; }
@@ -37,20 +51,23 @@ function savedTheme(): 'dark' | 'light' {
 export function App() {
   const state = useSyncExternalStore(engine.subscribe, engine.getSnapshot);
   const [explaining, setExplaining] = useState(isExplainPage);
-  const studioOrigin = useRef<{ href: string; trigger: HTMLAnchorElement; scroll: number } | null>(null);
+  const studioOrigin = useRef<{ href: string; trigger: HTMLElement; scroll: number } | null>(null);
   const [section, setSection] = useState<Section>(activeSection);
   const sectionRef = useRef(section), home = section === 'home', downloader = section === 'yt-mp3' || section === 'yt-mp4';
   const [theme, setTheme] = useState(savedTheme);
-  const [heroIsolated, setHeroIsolated] = useState(false);
   const [format, setFormat] = useState<ExportFormat>('wav');
-  const [dialog, setDialog] = useState<'models' | 'discard' | null>(null), [cached, setCached] = useState<string[]>([]);
+  const [dialog, setDialog] = useState<'models' | 'discard' | 'navigation' | null>(null), [cached, setCached] = useState<string[]>([]);
   const input = useRef<HTMLInputElement>(null), dialogRef = useRef<HTMLDialogElement>(null), pending = useRef<(() => void) | undefined>(undefined);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
   const { tool, settings, result, file, operation } = state, metadata = tools[tool], busy = !!operation;
   const tempo = tool === 'tempo', downloadReady = !!result && !busy && (!tempo || state.heardRevision === state.revision);
-  const waitingForMobileSeparation = operation === 'separating' && state.devicePlan?.capabilities.mobile && state.progress === 0;
+  const readingAudio = (operation === 'separating' || operation === 'analysing') && state.stage === 'decoding';
+  const progress = state.progress > 0 ? state.progress : undefined;
+  const stagingSource = !!file && !result && !tempo;
   const guarded = (action: () => void) => { if (engine.getSnapshot().dirty) { pending.current = action; setDialog('discard'); } else action(); };
   const showSection = (next: Section) => {
     sectionRef.current = next; setSection(next);
+    window.scrollTo(0, 0);
     if (next === 'home' || next === 'yt-mp3' || next === 'yt-mp4') engine.clear();
     else void engine.setTool(next);
   };
@@ -96,13 +113,26 @@ export function App() {
     window.addEventListener('beforeunload', warn); return () => window.removeEventListener('beforeunload', warn);
   }, [busy, state.dirty]);
   const selectTool = (next: Exclude<Section, 'home'>) => { if (next !== section) guarded(() => { history.pushState(null, '', '#' + next); showSection(next); }); };
+  const closeMenu = () => {
+    if (dialog !== 'navigation') return;
+    dialogRef.current?.close();
+    setDialog(null);
+  };
+  const followSection = (event: MouseEvent<HTMLAnchorElement>, next: Section) => {
+    if (!plainClick(event)) return;
+    event.preventDefault();
+    closeMenu();
+    if (next !== 'home') selectTool(next);
+    else if (!home) guarded(() => { history.pushState(null, '', '#home'); showSection('home'); });
+  };
+  const openModels = () => { closeMenu(); setDialog('models'); };
   const addFile = (next: File) => guarded(() => {
     if (home) {
-      const hash = '#stems';
+      const hash = '#' + DEFAULT_STUDIO_TOOL;
       const origin = studioOrigin.current;
       if (isExplainPage() && origin) origin.href = origin.href.split('#')[0] + hash;
       else history.pushState(null, '', hash);
-      showSection('stems');
+      showSection(DEFAULT_STUDIO_TOOL);
     }
     void engine.load(next);
   });
@@ -115,60 +145,86 @@ export function App() {
   const themeLabel = `Switch to ${nextTheme} mode`;
   const themeButton = <button className="icon-button theme-toggle" aria-label={themeLabel} title={themeLabel} onClick={() => setTheme(nextTheme)}>{light ? <Moon size={19} /> : <Sun size={19} />}</button>;
   const openExplain = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!plainClick(event)) return;
     event.preventDefault();
-    studioOrigin.current = { href: location.pathname + location.search + location.hash, trigger: event.currentTarget, scroll: scrollY };
+    studioOrigin.current = { href: location.pathname + location.search + location.hash, trigger: dialog === 'navigation' ? menuTrigger.current ?? event.currentTarget : event.currentTarget, scroll: scrollY };
+    closeMenu();
     history.pushState(null, '', explainPath);
     setExplaining(true);
   };
   const returnToStudio = (event: MouseEvent<HTMLAnchorElement>) => {
     const origin = studioOrigin.current;
-    if (!origin || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!origin || !plainClick(event)) return;
     event.preventDefault();
     history.pushState(null, '', origin.href);
     setExplaining(false);
   };
+  const notice = state.error && <div className="notice" role="alert"><CircleHelp size={19} /><span>{state.error}</span><button className="icon-button" aria-label="Dismiss message" onClick={() => engine.setNotice('')}><X size={17} /></button></div>;
+  const originalAudio = file && <div className="source-download"><button className="text-button" onClick={() => downloadSource(file)}><Download size={16} />Download original audio</button></div>;
+  const operationStatus = operation && <section className="operation-card" role="status" aria-label="Processing status">
+    <div><LoadingDots /><div>
+      <strong>{operation === 'analysing' ? 'Finding your rhythm' : operation === 'preview' ? 'Preparing preview' : operation === 'rendering' ? 'Rendering full track' : operation === 'encoding' ? 'Preparing download' : 'Separating your song'}</strong>
+      <span>{state.detail || 'Working on your device…'}</span>
+    </div>{progress !== undefined && <span className="progress-number">{Math.round(progress * 100)}%</span>}<button className="text-button" onClick={engine.cancel}>Cancel</button></div>
+    <LoadingProgress label="Processing progress" value={progress} />
+  </section>;
+  const menuTool = (item: Exclude<Section, 'home'>) => {
+    const { icon: Icon, label } = sections[item];
+    return <a key={item} href={'/#' + item} aria-current={section === item ? 'page' : undefined} onClick={event => followSection(event, item)}><Icon size={19} aria-hidden="true" />{label}</a>;
+  };
+  const workspaceMenu = <nav className="workspace-menu" aria-label="Workspace navigation">
+    <a href="/#home" onClick={event => followSection(event, 'home')} aria-current={home ? 'page' : undefined}><House size={19} aria-hidden="true" />Home</a>
+    <div className="workspace-menu-group"><h3>Audio tools</h3>{studioTools.map(menuTool)}</div>
+    <div className="workspace-menu-group"><h3>YouTube</h3>{youtubeTools.map(menuTool)}</div>
+    <div className="workspace-menu-utilities">
+      <a href={explainPath} onClick={openExplain}><CircleHelp size={19} aria-hidden="true" />How Stemify works</a>
+      <button type="button" onClick={openModels}><HardDrive size={19} aria-hidden="true" />Models &amp; storage</button>
+    </div>
+  </nav>;
   return <>
-    {explaining && <ExplainPage themeButton={themeButton} returnHref={studioOrigin.current?.href ?? '/#stems'} onReturn={returnToStudio} />}
+    {explaining && <ExplainPage themeButton={themeButton} returnHref={studioOrigin.current?.href ?? `/#${DEFAULT_STUDIO_TOOL}`} onReturn={returnToStudio} />}
     {(!explaining || studioOrigin.current) && <div hidden={explaining} className={`studio ${home ? 'hero-page' : ''} ${result ? 'has-player' : ''}`}>
-    <header className="topbar">
-      <a className="brand" href="#home" onClick={event => { event.preventDefault(); guarded(() => { history.pushState(null, '', '#home'); showSection('home'); }); }}><span className="brand-mark"><AudioLines size={23} /></span>{home ? 'Stemify' : 'stemify'}{!home && <span className="brand-period">.</span>}</a>
-      {home ? <>
-        <nav className="hero-nav" aria-label="Landing navigation">
-          <a href={explainPath} onClick={openExplain}>How it works</a>
-          <button onClick={() => setDialog('models')}>Models</button>
-          <button onClick={() => selectTool('yt-mp3')}>YT → MP3</button>
-          <button onClick={() => selectTool('yt-mp4')}>YT → MP4</button>
-        </nav>
-        <div className="hero-topbar-actions">{themeButton}<button className="primary-button open-studio" onClick={() => selectTool('stems')}>Open Studio</button></div>
-      </> : <>
-        <nav className="tool-nav" aria-label="Audio tools">{(Object.keys(sections) as Exclude<Section, 'home'>[]).map(item => {
+    <header className="topbar stemify-topbar">
+      <a className="brand" href="/#home" onClick={event => followSection(event, 'home')}><span className="brand-mark"><AudioLines size={23} /></span>{home ? 'Stemify' : 'stemify'}{!home && <span className="brand-period">.</span>}</a>
+      <nav className="tool-nav feature-nav" aria-label={home ? 'Landing navigation' : 'Audio tools'}>{featureSections.map(item => {
           const Icon = sections[item].icon;
-          return <button key={item} aria-current={section === item ? 'page' : undefined} className={`tool-tab ${section === item ? 'selected' : ''}`} onClick={() => selectTool(item)}><Icon size={17} /><span>{sections[item].label}</span></button>;
-        })}</nav>
-        <div className="topbar-actions">
-          {themeButton}
-          <a className="icon-button" aria-label="How it works" title="How it works" href={explainPath} onClick={openExplain}><CircleHelp size={20} /></a>
-          <button className="icon-button" aria-label="Model settings" onClick={() => setDialog('models')}><Settings2 size={20} /></button>
-        </div>
-      </>}
-    </header>
-    <main className="workspace">
-      <div className="page-heading">
-        <div>
-          {home && light ? <h1 className="light-hero-title">Split a song. <em>Keep what you want.</em></h1> : <h1>{home ? 'Pull your mix apart' : sections[section].title}<span>.</span></h1>}
-          {home && <p>Separate vocals, drums, bass, and instruments.</p>}
-        </div>
-        {file && <button className="text-button" disabled={busy} onClick={() => input.current?.click()}><Upload size={16} />Change song</button>}
+          return <button key={item} aria-current={section === item ? 'page' : undefined} className={`tool-tab ${section === item ? 'selected' : ''}`} onClick={() => selectTool(item)}><Icon size={17} aria-hidden="true" /><span>{sections[item].label}</span></button>;
+      })}</nav>
+      <div className="topbar-actions stemify-topbar-actions">
+        {themeButton}
+        <a className={`icon-button topbar-explain${home ? ' landing-explain' : ''}`} aria-label="How it works" title="How it works" href={explainPath} onClick={openExplain}><CircleHelp size={20} /></a>
+        <button className="icon-button topbar-models" aria-label="Model settings" title="Model settings" onClick={openModels}><Settings2 size={20} /></button>
+        {home && <button className="primary-button open-studio" onClick={() => selectTool(DEFAULT_STUDIO_TOOL)}>Open Studio</button>}
+        <button ref={menuTrigger} className="icon-button topbar-menu" type="button" aria-label="Open menu" aria-haspopup="dialog" aria-expanded={dialog === 'navigation'} onClick={() => setDialog('navigation')}><Menu size={22} aria-hidden="true" /></button>
       </div>
+    </header>
+    <div className={home ? 'landing-shell' : 'studio-shell'}>
+    {!home && <aside className="studio-sidebar" aria-label="Studio sidebar"><h2>Workspace</h2>{workspaceMenu}</aside>}
+    <main className={`workspace${!home && !downloader ? ' studio-workspace' : ''}`}>
       <input ref={input} type="file" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg" aria-label="Choose audio file" className="file-input" tabIndex={-1} onChange={event => { files(Array.from(event.target.files ?? [])); event.target.value = ''; }} />
+      {home ? <div className="hero-and-recorder-root">
+        <HeroAndRecorder>
+          <div className="hero-copy">
+            <h1>Split a song. <em>Keep what you want.</em></h1>
+            <div className="hero-wave" aria-hidden="true">{heroWave.map((peak, index) => <i key={index} style={{ height: `${5 + peak * .28}px` }} />)}</div>
+          </div>
+          <HeroUpload onBrowse={() => input.current?.click()} onFiles={files} onImport={addFile} />
+          {notice}
+        </HeroAndRecorder>
+      </div> : <>
+      <div className="page-heading">
+        <div><h1>{sections[section].title}<span>.</span></h1></div>
+        {file && !stagingSource && <button className="text-button" disabled={busy} onClick={() => input.current?.click()}><Upload size={16} />Change song</button>}
+      </div>
       {downloader ? <YouTubeDownload key={section} format={section === 'yt-mp3' ? 'mp3' : 'mp4'} /> : <>
-      {!home && !tempo && <DeviceCheck plan={state.devicePlan} requested={settings.backend} busy={busy} onInspect={engine.inspectDevice} onBackend={backend => guarded(() => engine.setSettings({ backend }))} />}
-      {!file && home ? <HeroUpload onBrowse={() => input.current?.click()} onFiles={files} onImport={addFile} light={light} /> : !file ? <AudioUploadCard onBrowse={() => input.current?.click()} onFiles={files} onRemove={() => guarded(engine.clear)}><button className="primary-button" onClick={() => input.current?.click()}><Upload size={18} />Browse files</button><YouTubeImport key={tool} tool={tool} onImport={addFile} /></AudioUploadCard> : <>
-        <div className="source-download"><button className="text-button" onClick={() => downloadSource(file)}><Download size={16} />Download original audio</button></div>
-        {!result && !tempo && <AudioUploadCard file={file} onBrowse={() => input.current?.click()} onFiles={files} onRemove={() => guarded(engine.clear)}><button className="primary-button" disabled={busy} onClick={() => void engine.separate()}><Split size={18} />{metadata.action}<ArrowRight size={18} /></button></AudioUploadCard>}
+      <div className={`studio-session${tempo ? ' studio-session-tempo' : ''}`}>
+      <div className="studio-track">
+      {!file ? <AudioUploadCard onBrowse={() => input.current?.click()} onFiles={files}><YouTubeImport key={tool} tool={tool} onImport={addFile} /></AudioUploadCard> : <>
+        {stagingSource ? <AudioUploadCard file={file} reading={readingAudio} sourceActions={originalAudio} onBrowse={() => input.current?.click()} onFiles={files} onRemove={() => guarded(engine.clear)}>
+          {operationStatus ?? <button className="primary-button" onClick={() => void engine.separate()}><Split size={18} />{metadata.action}<ArrowRight size={18} /></button>}
+        </AudioUploadCard> : originalAudio}
         {tempo && <section className="tempo-workspace">
-          <div className="tempo-track"><FileAudio size={24} /><strong>{file.name}</strong><button className="icon-button" aria-label="Reset tempo and pitch" disabled={busy && operation !== 'preview'} onClick={() => engine.setSettings({ targetBpm: settings.sourceBpm, semitones: 0 })}><RotateCcw size={18} /></button></div>
+          <div className="tempo-track" aria-busy={readingAudio}><FileAudio size={24} />{readingAudio ? <><strong className="sr-only">{file.name}</strong><LoadingLines /></> : <strong>{file.name}</strong>}<button className="icon-button" aria-label="Reset tempo and pitch" disabled={busy && operation !== 'preview'} onClick={() => engine.setSettings({ targetBpm: settings.sourceBpm, semitones: 0 })}><RotateCcw size={18} /></button></div>
           <div className="tempo-grid"><div className="tempo-card"><div className="control-heading"><span className="control-icon"><SlidersHorizontal size={22} /></span><h2>Tempo</h2><span className="control-tag">Pitch preserved</span></div>
             <div className="bpm-pair"><label>Original BPM<input aria-label="Original BPM" type="number" min="20" max="400" step="0.1" disabled={busy && operation !== 'preview'} placeholder="—" value={settings.bpmDetected ? settings.sourceBpm || '' : ''} onChange={event => engine.setSettings({ sourceBpm: Number(event.target.value), bpmDetected: true })} /></label><ArrowRight size={22} /><label className="target-bpm">Target BPM<input aria-label="Target BPM" type="number" min={settings.sourceBpm / 2} max={settings.sourceBpm * 2} step="0.1" disabled={busy && operation !== 'preview'} value={settings.targetBpm || ''} onChange={event => engine.setSettings({ targetBpm: Number(event.target.value) })} /></label></div>
             <input aria-label="Tempo ratio" className="tempo-range" type="range" min="0.5" max="2" step="0.01" disabled={busy && operation !== 'preview'} value={settings.targetBpm / settings.sourceBpm || 1} onChange={event => engine.setSettings({ targetBpm: Math.round(settings.sourceBpm * Number(event.target.value) * 10) / 10 })} />
@@ -180,13 +236,7 @@ export function App() {
           </div></div>
           {!validTempo(settings) && operation !== 'analysing' && <p className="inline-hint">Enter the original BPM and choose a speed between 0.5× and 2×.</p>}
         </section>}
-        {operation && <section className="operation-card" role="status" aria-label="Processing status">
-          <div><AudioLines size={24} /><div>
-            <strong>{operation === 'analysing' ? 'Finding your rhythm' : operation === 'preview' ? 'Preparing preview' : operation === 'rendering' ? 'Rendering full track' : operation === 'encoding' ? 'Preparing download' : 'Separating your song'}</strong>
-            <span>{state.detail || 'Working on your device…'}</span>
-          </div>{!waitingForMobileSeparation && <span className="progress-number">{Math.round(state.progress * 100)}%</span>}<button className="text-button" onClick={engine.cancel}>Cancel</button></div>
-          <progress max={1} value={waitingForMobileSeparation ? undefined : state.progress} aria-label="Processing progress" />
-        </section>}
+        {!stagingSource && operationStatus}
         {result && <section className="mixer-card" aria-label={tempo ? 'Tempo preview' : 'Stem mixer'} data-metrics={JSON.stringify(result.metrics)} data-sample-count={result.tracks[0].channels[0].length} data-sample-rate={result.sampleRate} data-separation-profile={tempo ? undefined : result.metrics.profile}>
           <header className="mixer-heading"><div><h2>{file.name}</h2><p>{result.sampleRate / 1000} kHz <span>·</span> {tempo ? 'Up to 60 seconds of source audio' : `${result.tracks.length} stems · ${clock(result.duration)}`}</p></div><div className="export-controls"><label className="format-select"><span className="sr-only">Export format</span><select aria-label="Export format" disabled={busy} value={format} onChange={event => setFormat(event.target.value as ExportFormat)}><option value="wav">WAV</option><option value="mp3">MP3</option></select></label><button className="primary-button" disabled={!downloadReady} onClick={() => void engine.download(format)}><Download size={18} />{tempo ? 'Download full track' : 'Download mix'}</button></div></header>
           <Player result={result} mix={state.mix} busy={busy || explaining} preview={tempo} onMix={mix => engine.setMix(mix)} onDownload={index => void engine.download(format, index)} onPlay={() => engine.markHeard(state.revision)} onError={engine.setNotice} />
@@ -194,16 +244,25 @@ export function App() {
         </section>}
         {!busy && !result && tempo && state.detail.startsWith('Cancelled') && <button className="secondary-button" onClick={() => void engine.prepareTempo()}>Refresh preview</button>}
       </>}
-      {state.error && <div className="notice" role="alert"><CircleHelp size={19} /><span>{state.error}</span><button className="icon-button" aria-label="Dismiss message" onClick={() => engine.setNotice('')}><X size={17} /></button></div>}
-      {!file && (home ? <HeroPreview isolated={heroIsolated} onPreview={() => setHeroIsolated(!heroIsolated)} /> : <DemoScreen key={tool} tool={tool} />)}
-      {!home && <footer className="workspace-footer"><span><ShieldCheck size={14} />Processed on your device.</span>{file && <button disabled={busy} onClick={() => guarded(engine.clear)}><Trash2 size={13} />Clear audio</button>}</footer>}
+      {notice}
+      </div>
+      {!tempo && <DeviceCheck key={`device-${tool}`} plan={state.devicePlan} requested={settings.backend} busy={busy} onInspect={engine.inspectDevice} onBackend={backend => guarded(() => engine.setSettings({ backend }))} />}
+      {!file && <DemoScreen key={tool} tool={tool} />}
+      </div>
+      <footer className="workspace-footer"><span><ShieldCheck size={14} />Processed on your device.</span>{file && <button disabled={busy} onClick={() => guarded(engine.clear)}><Trash2 size={13} />Clear audio</button>}</footer>
+      </>}
       </>}
       {home && <section className="home-downloaders" aria-label="YouTube download tools"><button onClick={() => selectTool('yt-mp3')}><FileAudio size={22} /><span><strong>YT → MP3</strong><small>Download just the audio</small></span><ArrowRight size={20} /></button><button onClick={() => selectTool('yt-mp4')}><Download size={22} /><span><strong>YT → MP4</strong><small>Download video with audio</small></span><ArrowRight size={20} /></button></section>}
       {home && <a className="mobile-explain-link" href={explainPath} onClick={openExplain}><CircleHelp size={18} />How it works</a>}
     </main>
-    <dialog data-lenis-prevent ref={dialogRef} role={dialog === 'discard' ? 'alertdialog' : 'dialog'} aria-labelledby="dialog-title" aria-describedby={dialog === 'discard' ? 'discard-description' : undefined} onCancel={() => { pending.current = undefined; setDialog(null); }} onClick={event => { if (event.target === event.currentTarget && dialog !== 'discard') setDialog(null); }}>
-      <div className="dialog-heading"><h2 id="dialog-title">{dialog === 'discard' ? 'Leave this mix?' : 'Models & storage'}</h2><button className="icon-button" aria-label="Close dialog" onClick={() => { pending.current = undefined; setDialog(null); }}><X size={20} /></button></div>
-      {dialog === 'discard' ? <><p id="discard-description">Your current mix has unsaved changes. Download it first, or discard it to continue.</p><div className="dialog-actions"><button className="secondary-button" onClick={() => { pending.current = undefined; setDialog(null); }}>Keep working</button><button className="danger-button" onClick={() => { const action = pending.current; pending.current = undefined; setDialog(null); action?.(); }}>Discard changes</button></div></> : <><p>One shared HTDemucs model. Downloaded once, cached on this device.</p><div className="model-info"><HardDrive size={26} /><div><strong>HTDemucs · GPU or CPU</strong><span>44.1 kHz stereo · 25% overlap · 172 MB</span></div><span className="status-pill">{cached.length ? 'Cached' : 'Not downloaded'}</span></div><p>Automatic mode checks GPU features, reported device memory and CPU cores. Phones use conservative recording limits and reduced memory retention. Both engines use the same full-precision model and 25% overlap. This cannot guarantee that the model fits every phone.</p><button className="secondary-button" disabled={busy} onClick={() => { engine.release(); void clearModelCache().then(() => { setCached([]); }); }}><Trash2 size={16} />Clear model cache</button><details><summary>Model details</summary><p>{MODELS.stems.name}</p><code>{MODELS.stems.sha256}</code></details></>}
+    </div>
+    <dialog data-lenis-prevent ref={dialogRef} className={dialog === 'navigation' ? 'workspace-drawer' : undefined} role={dialog === 'discard' ? 'alertdialog' : 'dialog'} aria-labelledby="dialog-title" aria-describedby={dialog === 'discard' ? 'discard-description' : undefined} onCancel={() => { pending.current = undefined; setDialog(null); }} onClick={event => { if (event.target === event.currentTarget && dialog !== 'discard') setDialog(null); }}>
+      <div className="dialog-heading"><h2 id="dialog-title">{dialog === 'navigation' ? 'Workspace' : dialog === 'discard' ? 'Leave this mix?' : 'Models & storage'}</h2><button className="icon-button" aria-label={dialog === 'navigation' ? 'Close menu' : 'Close dialog'} onClick={() => { pending.current = undefined; setDialog(null); }}><X size={20} /></button></div>
+      {dialog === 'navigation' ? workspaceMenu : <>
+      {dialog === 'discard' ? <><p id="discard-description">Your current mix has unsaved changes. Download it first, or discard it to continue.</p><div className="dialog-actions"><button className="secondary-button" onClick={() => { pending.current = undefined; setDialog(null); }}>Keep working</button><button className="danger-button" onClick={() => { const action = pending.current; pending.current = undefined; setDialog(null); action?.(); }}>Discard changes</button></div></> : <>
+        <p>One shared HTDemucs model. Downloaded once, cached on this device.</p><div className="model-info"><HardDrive size={26} /><div><strong>HTDemucs · GPU or CPU</strong><span>44.1 kHz stereo · 25% overlap · 172 MB</span></div><span className="status-pill">{cached.length ? 'Cached' : 'Not downloaded'}</span></div><p>Automatic mode checks GPU features, reported device memory and CPU cores. Phones use conservative recording limits and reduced memory retention. Both engines use the same full-precision model and 25% overlap. This cannot guarantee that the model fits every phone.</p><button className="secondary-button" disabled={busy} onClick={() => { engine.release(); void clearModelCache().then(() => { setCached([]); }); }}><Trash2 size={16} />Clear model cache</button><details><summary>Model details</summary><p>{MODELS.stems.name}</p><code>{MODELS.stems.sha256}</code></details>
+      </>}
+      </>}
     </dialog>
     </div>}
   </>;

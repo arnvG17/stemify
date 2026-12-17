@@ -10,7 +10,7 @@ import { withDeadline } from '../core/deadline';
 interface Snapshot {
   file?: File; tool: Tool; settings: Settings; analysis?: Analysis; result?: AudioResult;
   revision: number; heardRevision: number | null; mix: MixState; dirty: boolean;
-  operation: Operation | null; progress: number; detail: string; error: string;
+  operation: Operation | null; stage?: Stage; progress: number; detail: string; error: string;
   devicePlan?: DevicePlan;
 }
 const emptyMix = (): MixState => ({ volumes: [], muted: [], solo: null });
@@ -54,7 +54,7 @@ export class ProcessingEngine {
   }
   cancel = () => { this.stop(); this.emit({ operation: null, progress: 0, detail: 'Cancelled. You can try again.' }); };
   release = () => { if (!this.pending) { this.worker?.terminate(); this.worker = undefined; clearTimeout(this.idle); } };
-  private begin(operation: Operation) { this.stop(); this.emit({ operation, error: '', progress: 0, detail: '' }); return this.generation; }
+  private begin(operation: Operation) { this.stop(); this.emit({ operation, stage: undefined, error: '', progress: 0, detail: '' }); return this.generation; }
   private fail(error: unknown, token: number) {
     if (token === this.generation) {
       const memoryPressure = error instanceof MemoryPressureError || isMemoryPressure(error);
@@ -144,10 +144,11 @@ export class ProcessingEngine {
   async prepareTempo(redetect = false) {
     const file = this.snapshot.file; if (!file) return;
     const token = this.begin('analysing');
-    this.emit({ result: undefined, detail: 'Finding BPM & key…' });
+    this.emit({ result: undefined, stage: this.decoded ? 'analysing' : 'decoding', detail: 'Finding BPM & key…' });
     try {
       const audio = this.decoded ?? await decode(file, false); this.check(token);
       this.decoded = audio;
+      this.emit({ stage: 'analysing' });
       const excerpt = await analysisExcerpt(audio.channels, audio.sampleRate); this.check(token);
       const event = await this.request({ type: 'analyse', id: crypto.randomUUID(), channels: excerpt, sampleRate: 44100 }, token);
       this.check(token); if (event.type !== 'analysis') throw new Error('Analysis did not finish.');

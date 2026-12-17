@@ -20,7 +20,7 @@ async function importerFixture(page: Page, mode: 'success' | 'slow' | 'failed' =
     state.settled = true;
   });
   await page.goto(home ? '/#home' : '/#tempo');
-  if (!home) await page.getByRole('button', { name: 'Paste YouTube link' }).click();
+  await page.getByRole('button', { name: home ? 'YouTube link' : 'Paste YouTube link', exact: true }).click();
   await expect(page.getByRole('link', { name: /Connect helper/ })).toHaveCount(0);
   return state;
 }
@@ -48,9 +48,13 @@ test('cancels a pending provider call and ignores its late response', async ({ p
   const state = await importerFixture(page, 'slow');
   await page.getByLabel('YouTube video link').fill('https://youtu.be/BaW_jenozKc');
   await page.getByRole('button', { name: 'Import audio', exact: true }).click();
+  const progress = page.getByRole('progressbar', { name: 'YouTube import progress' });
+  await expect(progress).toHaveCount(1);
+  await expect(progress).not.toHaveAttribute('value');
   await expect.poll(() => state.requests).toBe(1);
   await page.getByRole('button', { name: 'Cancel YouTube import' }).click();
   await expect(page.locator('.youtube-status')).toHaveText('Import cancelled.');
+  await expect(progress).toHaveCount(0);
   await expect.poll(() => state.settled).toBe(true);
   await expect(page.getByRole('button', { name: 'Import audio', exact: true })).toBeEnabled();
   await expect(page.locator('.tempo-track')).toHaveCount(0);
@@ -79,12 +83,13 @@ test('switching tools aborts a pending import and ignores late audio', async ({ 
   await expect(page.locator('.source-card')).toHaveCount(0);
 });
 
-test('loads a link directly from the hero without pairing or opening another tab', async ({ page }) => {
+test('loads a link from the hero into Karaoke BGM without pairing or opening another tab', async ({ page }) => {
   await importerFixture(page, 'success', true);
   await page.getByLabel('YouTube video link').fill('https://youtu.be/BaW_jenozKc');
-  await page.getByRole('button', { name: 'Load Link', exact: true }).click();
-  await expect(page).toHaveURL(/#stems$/);
+  await page.getByRole('button', { name: 'Import audio', exact: true }).click();
+  await expect(page).toHaveURL(/#vocals$/);
   await expect(page.locator('.uploaded-audio')).toContainText('Imported test tone.mp3');
+  await expect(page.getByRole('button', { name: 'Remove vocals', exact: true })).toBeVisible();
   expect(page.context().pages()).toHaveLength(1);
 });
 

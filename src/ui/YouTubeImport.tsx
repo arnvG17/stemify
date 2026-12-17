@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, Play, LoaderCircle, X } from './icons';
+import { CaretDown, Download, Play, X, YoutubeLogo } from './icons';
+import { LoadingProgress, LoadingSpinner } from '../components/ui/media-loaders';
 import { importYoutubeAudio, normalizeYoutubeUrl } from '../import/youtube';
 import { downloadSource } from '../export/download';
 import { addYoutubeCover, youtubeThumbnail } from '../import/youtube-cover';
@@ -47,19 +48,25 @@ export function YouTubeImport({ tool, onImport, disabled = false, compact = fals
     } catch (error) { if (mounted.current && !cancellation.signal.aborted) { setError((error as Error).message); setStatus(''); } }
     finally { if (mounted.current && controller.current === cancellation) { setBusy(false); controller.current = undefined; } }
   };
+  const panelId = `youtube-panel-${tool}`;
   return <div className={`youtube-import ${compact ? 'compact-youtube' : ''}`}>
-    {collapsible && <button className="youtube-toggle" disabled={disabled || busy} aria-expanded={showForm} onClick={() => expand(!showForm)}><Play size={16} />{compact ? 'Use a YouTube link' : 'Paste YouTube link'}</button>}
-    {showForm && <div className="youtube-body">
-      <form onSubmit={event => { event.preventDefault(); void importVideo(); }}>
-        <label className={compact ? 'sr-only' : undefined} htmlFor={`youtube-${tool}`}>YouTube video link</label>
-        <div className="youtube-input-row"><input id={`youtube-${tool}`} type="url" required placeholder={compact ? 'Or paste a YouTube link…' : 'https://www.youtube.com/watch?v=…'} value={url} disabled={busy || disabled} onChange={event => { setUrl(event.target.value); setError(''); }} />
-          <button className="secondary-button" type="submit" disabled={disabled || busy || !url.trim()}>{busy && action === 'import' ? <LoaderCircle size={14} className="spin" /> : <Play size={14} />}{compact ? 'Load Link' : 'Import audio'}</button>
-          <button className="secondary-button youtube-download" type="button" disabled={disabled || busy || !url.trim()} onClick={() => void importVideo('download')}>{busy && action === 'download' ? <LoaderCircle size={14} className="spin" /> : <Download size={14} />}Download MP3</button>
+    {collapsible && <button className="youtube-toggle" type="button" disabled={disabled || busy} aria-expanded={showForm} aria-controls={showForm ? panelId : undefined} onClick={() => expand(!showForm)}>
+      <span className="youtube-import-mark"><YoutubeLogo size={19} aria-hidden="true" /></span>
+      <span>{compact ? 'YouTube link' : 'Paste YouTube link'}</span>
+      <CaretDown className="youtube-import-caret" size={15} aria-hidden="true" />
+    </button>}
+    {showForm && <div className="youtube-body" id={panelId}>
+      <form className="youtube-import-form" onSubmit={event => { event.preventDefault(); void importVideo(); }}>
+        <label htmlFor={`youtube-${tool}`}>YouTube video link</label>
+        <input id={`youtube-${tool}`} type="url" required placeholder="https://www.youtube.com/watch?v=…" value={url} disabled={busy || disabled} onChange={event => { setUrl(event.target.value); setError(''); }} />
+        <div className="youtube-import-actions">
+          <button className="primary-button" type="submit" disabled={disabled || busy || !url.trim()}>{busy && action === 'import' ? <LoadingSpinner size={14} /> : <Play size={14} />}Import audio</button>
+          <button className="secondary-button youtube-download" type="button" disabled={disabled || busy || !url.trim()} onClick={() => void importVideo('download')}>{busy && action === 'download' ? <LoadingSpinner size={14} /> : <Download size={14} />}Download MP3</button>
           {busy && <button type="button" className="icon-button" aria-label="Cancel YouTube import" onClick={cancel}><X size={17} /></button>}
         </div>
       </form>
       {thumbnail && !missingThumbnail && <figure className="downloader-thumbnail"><img src={thumbnail} alt="YouTube video thumbnail" width="480" height="360" onError={() => setMissingThumbnail(true)} /><figcaption><strong>Your YouTube audio</strong><span>The thumbnail is added as cover art when you download the MP3.</span></figcaption></figure>}
-      {busy && <progress className="youtube-progress" aria-label="YouTube import progress" max={1} value={progress} />}
+      {busy && <LoadingProgress className="youtube-progress" label={action === 'download' ? 'Download progress' : 'YouTube import progress'} value={progress} />}
       {status && <p className="youtube-status" role="status">{status}</p>}
       {error && <p className="youtube-error" role="alert">{error}</p>}
       <p className="micro-copy">Public videos up to 10 minutes. Links are sent to <a href="https://samplecut.app/developers" target="_blank" rel="noopener noreferrer">Samplecut</a>.</p>

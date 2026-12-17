@@ -1,0 +1,31 @@
+.hero-page .workspace {
+  max-width: 1488px;
+  background: radial-gradient(ellipse 72% 510px at 80% 250px, #22372b, transparent 100%), #111612;
+}
+
+.hero-and-recorder-root {
+  --hero-accent: #b7fac6;
+  --landing-panel: #18231c;
+  --landing-edge: #394d40;
+  --landing-shadow: #090e0a57;
+  --hero-halo: #5fc58225;
+  --hero-groove: #b7fac619;
+  --laptop-shadow: #0008;
+  --walkthrough-control: #b7fac6;
+  --walkthrough-control-ink: #17291e;
+}
+
+[data-theme="light"] .hero-page .workspace { background: radial-gradient(ellipse 66% 450px at 83% 190px, #e7eddf, transparent 100%); }
+[data-theme="light"] .hero-and-recorder-root {
+  --hero-accent: var(--green);
+  --landing-panel: #fffefa;
+  --landing-edge: #d5ded0;
+  --landing-shadow: #26331f13;
+  --hero-halo: #91ac7654;
+  --hero-groove: #4f643223;
+  --laptop-shadow: #3d49382e;
+  --walkthrough-control: #3a563b;
+  --walkthrough-control-ink: #fff;
+}
+
+.hero-page .home-downloaders { max-width: 1080px; margin-inline: auto; }

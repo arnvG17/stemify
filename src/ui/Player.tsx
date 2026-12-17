@@ -4,6 +4,7 @@ import type { AudioResult, MixState } from '../core/types';
 import { effectiveGains } from '../export/mix';
 import { Transport } from '../playback/transport';
 import { Waveform } from './Waveform';
+import { LoadingSpinner } from '../components/ui/media-loaders';
 
 export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${Math.floor(seconds % 60).toString().padStart(2, '0')}`;
 const appearance: Record<string, { color: string; icon: typeof Mic2 }> = {
@@ -19,13 +20,15 @@ interface Props {
 export function Player({ result, mix, busy, preview, onMix, onDownload, onPlay, onError }: Props) {
   const player = useRef<Transport | undefined>(undefined), latestMix = useRef(mix);
   latestMix.current = mix;
-  const [ready, setReady] = useState(false), [playing, setPlaying] = useState(false), [position, setPosition] = useState(0), [listening, setListening] = useState(0.7);
+  const [playback, setPlayback] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const ready = playback === 'ready';
+  const [playing, setPlaying] = useState(false), [position, setPosition] = useState(0), [listening, setListening] = useState(0.7);
   useEffect(() => {
     let live = true; const transport = new Transport(); player.current = transport;
-    setReady(false); setPlaying(false); setPosition(0);
+    setPlayback('loading'); setPlaying(false); setPosition(0);
     void transport.load(result.tracks, result.sampleRate, latestMix.current).then(() => {
-      if (live) { transport.setMix(latestMix.current); transport.setListeningVolume(0.7); setListening(0.7); setReady(true); }
-    }).catch(error => { if (live) onError(String(error)); });
+      if (live) { transport.setMix(latestMix.current); transport.setListeningVolume(0.7); setListening(0.7); setPlayback('ready'); }
+    }).catch(error => { if (live) { setPlayback('failed'); onError(String(error)); } });
     const timer = setInterval(() => {
       if (!live) return;
       setPosition(transport.position());
@@ -43,6 +46,8 @@ export function Player({ result, mix, busy, preview, onMix, onDownload, onPlay, 
   };
   const seek = (fraction: number) => { player.current?.seek(result.duration * fraction); setPosition(result.duration * fraction); };
   const gains = effectiveGains(mix);
+  const audibleStems = gains.filter(gain => gain > 0).length;
+  const playerDetail = preview ? 'Tempo & pitch preview' : mix.solo !== null ? `${result.tracks[mix.solo].name} solo` : `${audibleStems} ${audibleStems === 1 ? 'stem' : 'stems'} in your mix`;
   return <>
     <div className={preview ? 'preview-lanes' : 'stem-lanes'}>
       {result.tracks.map((track, index) => {
@@ -62,9 +67,9 @@ export function Player({ result, mix, busy, preview, onMix, onDownload, onPlay, 
       })}
     </div>
     <div className="bottom-player" aria-label="Audio player">
-      <div className="playing-track"><span className="record-icon"><Music2 size={21} /></span><div><strong>{result.name}</strong><span>{preview ? 'Tempo & pitch preview' : mix.solo !== null ? `${result.tracks[mix.solo].name} solo` : `${gains.filter(gain => gain > 0).length} stems in your mix`}</span></div></div>
+      <div className="playing-track"><span className="record-icon"><Music2 size={21} aria-hidden="true" /></span><div><strong title={result.name}>{result.name}</strong><span>{playerDetail}</span></div></div>
       <div className="playback-controls">
-        <button className="round-play" disabled={!ready || busy} aria-label={playing ? 'Pause audio' : 'Play audio'} onClick={() => void toggle().catch(error => onError(String(error)))}>{playing ? <Pause size={21} fill="currentColor" /> : <Play size={21} fill="currentColor" />}</button>
+        <button className="round-play" disabled={!ready || busy} aria-label={playing ? 'Pause audio' : 'Play audio'} aria-busy={playback === 'loading'} onClick={() => void toggle().catch(error => onError(String(error)))}>{playback === 'loading' ? <LoadingSpinner size={21} /> : playing ? <Pause size={21} fill="currentColor" /> : <Play size={21} fill="currentColor" />}</button>
         <span className="timecode">{clock(position)}</span><input aria-label="Playback position" disabled={!ready || busy} type="range" min="0" max={result.duration} step="0.01" value={position} onChange={event => seek(Number(event.target.value) / result.duration)} /><span className="timecode">{clock(result.duration)}</span>
       </div>
       <label className="listening-volume" title="Listening volume only; downloads use your stem levels"><Volume2 size={19} /><input aria-label="Listening volume" type="range" min="0" max="100" value={Math.round(listening * 100)} onChange={event => { const volume = Number(event.target.value) / 100; setListening(volume); player.current?.setListeningVolume(volume); }} /><span>{Math.round(listening * 100)}%</span></label>

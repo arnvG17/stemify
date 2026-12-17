@@ -1,4 +1,5 @@
 export type Tool = 'tempo' | 'stems' | 'vocals';
+export const DEFAULT_STUDIO_TOOL = 'vocals' satisfies Tool;
 export type ExportFormat = 'wav' | 'mp3';
 export interface MixState { volumes: number[]; muted: number[]; solo: number | null; }
 export type Operation = 'analysing' | 'separating' | 'preview' | 'rendering' | 'encoding';

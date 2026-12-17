@@ -1,0 +1,25 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { readFile } from 'node:fs/promises';
+import { resolveYoutubeVideo, validateYoutubeVideo } from '../src/import/youtube-video';
+
+it('accepts an MP4 with both H.264 video and AAC audio', async () => {
+  await expect(validateYoutubeVideo(new File([await readFile('tests/fixtures/video.mp4')], 'Movie.mp4', { type: 'video/mp4' }))).resolves.toBeUndefined();
+});
+it('rejects silent video, audio-only files and truncated data', async () => {
+  for (const fixture of ['video-only.mp4', 'video-audio.m4a']) {
+    await expect(validateYoutubeVideo(new File([await readFile('tests/fixtures/' + fixture)], 'Movie.mp4', { type: 'video/mp4' }))).rejects.toThrow('missing video or audio');
+  }
+  await expect(validateYoutubeVideo(new File(['<html>gateway error</html>'], 'Movie.mp4', { type: 'video/mp4' }))).rejects.toThrow('incomplete or unsupported');
+});
+
+afterEach(() => vi.unstubAllGlobals());
+it('looks up public video metadata without browser credentials', async () => {
+  const mediaUrl = 'https://video.googlevideo.com/videoplayback?mime=video%2Fmp4&itag=18';
+  const fetcher = vi.fn().mockResolvedValue(Response.json({ status: true, data: { title: 'Public video', downloads: [{ type: 'video', url: mediaUrl }] } })); vi.stubGlobal('fetch', fetcher);
+  await expect(resolveYoutubeVideo('https://www.youtube.com/watch?v=jNQXAC9IVRw', new AbortController().signal)).resolves.toEqual({ mediaUrl, title: 'Public video' });
+  expect(fetcher.mock.calls[0][1].credentials).toBe('omit');
+});
+it('does not hand an unapproved or silent media address to the Worker', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ status: true, data: { downloads: [{ type: 'video', url: 'https://untrusted.example/private' }] } })));
+  await expect(resolveYoutubeVideo('https://www.youtube.com/watch?v=jNQXAC9IVRw', new AbortController().signal)).rejects.toThrow('MP4 with audio');
+});

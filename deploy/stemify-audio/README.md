@@ -3,7 +3,7 @@
 Primary hostname: `stemify.arnv.in`.
 Standalone host: https://stemify-audio.pages.dev.
 Cloudflare Pages project: `stemify-audio`.
-Production deployment: `e90c5341-8e48-48a8-8067-624ae5fb1730`.
+Production deployment: `170e77d1-0663-4ce5-962d-65a29dc414b9`.
 
 The project uses Pages because `arnv.in` keeps its existing GoDaddy nameservers. The user added this record:
 
@@ -15,7 +15,7 @@ The Pages custom domain was associated before the DNS record was added. Cloudfla
 
 On 16 December 2026, the user saved the GoDaddy CNAME. Independent DNS resolution confirmed the target, Cloudflare reported both DNS verification and certificate validation active, and `https://stemify.arnv.in/` returned HTTP 200 with the intended COOP/COEP/CSP headers.
 
-Publish both live addresses with `npm run deploy`. It builds the application, deploys the `stemify` Worker on the kriv address, then publishes the same browser assets to Pages. The Pages advanced-mode worker forwards only `/api/youtube/*` requests to the fixed kriv backend, so audio, video and thumbnail requests remain same-origin for visitors. The custom domain keeps its existing external DNS setup.
+Publish both live addresses with `npm run deploy`. It builds the application, deploys the `stemify` Worker on the kriv address, then publishes the same browser assets to Pages. The Pages advanced-mode worker forwards audio and thumbnail requests to the fixed kriv backend. MP4 lookup runs from the browser and its file transfer calls that backend directly with narrowly scoped CORS, avoiding a failing extra proxy hop. The custom domain keeps its existing external DNS setup.
 
 `scripts/deploy-pages.mjs` reads `.cloudflare/output/v1/workers/default/assets`, loads the reviewed Pages proxy source, obtains a limited Pages asset-upload token and creates a production deployment. Credentials stay in memory and are never printed. `node scripts/deploy-pages.mjs --dry-run` checks the build without network writes. Refresh CLI credentials first with `cf auth whoami` if needed.
 

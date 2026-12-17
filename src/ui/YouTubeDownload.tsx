@@ -31,7 +31,8 @@ export function YouTubeDownload({ format }: { format: 'mp3' | 'mp4' }) {
       const retrieve = audio ? importYoutubeAudio : importYoutubeVideo;
       let source = cache.current?.url === video ? cache.current.file : await retrieve(video, cancellation.signal,
         value => { if (mounted.current && !cancellation.signal.aborted) setProgress(value); },
-        () => { if (mounted.current && !cancellation.signal.aborted) setStatus(`Downloading ${format.toUpperCase()}…`); });
+        () => { if (mounted.current && !cancellation.signal.aborted) setStatus(`Downloading ${format.toUpperCase()}…`); },
+        () => { if (mounted.current && !cancellation.signal.aborted) setStatus('Checking video and audio…'); });
       if (!mounted.current || cancellation.signal.aborted) return;
       const covered = cache.current?.url === video && cache.current.covered;
       cache.current = { url: video, file: source, covered };
@@ -62,6 +63,6 @@ export function YouTubeDownload({ format }: { format: 'mp3' | 'mp4' }) {
     {status && <p className="downloader-status" role="status">{status}</p>}
     {error && <p className="youtube-error" role="alert">{error}</p>}
     {file && <div className="downloader-result"><div><strong>{file.name}</strong><span>{(file.size / 1024 / 1024).toFixed(1)} MB · {format.toUpperCase()}</span></div><button className="secondary-button" onClick={() => downloadSource(file)}><Download size={16} />Save again</button></div>}
-    <p className="downloader-note">{audio ? <>Public videos up to 10 minutes. Audio provided by <a href="https://samplecut.app/developers" target="_blank" rel="noopener noreferrer">Samplecut</a>.</> : <>Public videos, up to 300 MB per download. Video provided by <a href="https://freeapi.pro/alldl" target="_blank" rel="noopener noreferrer">FreeAPI</a>.</>}</p>
+    <p className="downloader-note">{audio ? <>Public videos up to 10 minutes. Audio provided by <a href="https://samplecut.app/developers" target="_blank" rel="noopener noreferrer">Samplecut</a>.</> : <>Public videos up to 10 minutes and 300 MB. MP4 with video and audio at the available quality. Retrieval by <a href="https://docs.prexzyapis.com/" target="_blank" rel="noopener noreferrer">Prexzy APIs</a>.</>}</p>
   </section>;
 }

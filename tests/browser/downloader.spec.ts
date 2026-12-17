@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { parseBuffer } from 'music-metadata';
+import { VIDEO_SOURCE, videoLookupFixture } from './video-fixture';
 
 test('both downloader tabs have their own routes and fit phone and desktop layouts in both themes', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
@@ -31,12 +32,13 @@ test('both downloader tabs have their own routes and fit phone and desktop layou
 for (const format of ['mp3', 'mp4'] as const) {
   test(`saves the exact ${format.toUpperCase()} file and saves again without another provider call`, async ({ page }) => {
     const bytes = await readFile(`tests/fixtures/${format === 'mp3' ? 'tone.mp3' : 'video.mp4'}`);
+    if (format === 'mp4') await videoLookupFixture(page);
     const thumbnail = await readFile('tests/fixtures/thumbnail.jpg');
     await page.route('**/api/youtube/thumbnail?*', route => route.fulfill({ body: thumbnail, contentType: 'image/jpeg' }));
     let calls = 0;
     await page.route(`**/api/youtube/${format === 'mp3' ? 'import' : 'video'}`, async route => {
       calls++;
-      expect(route.request().postDataJSON()).toEqual({ url: 'https://www.youtube.com/watch?v=jNQXAC9IVRw' });
+      expect(route.request().postDataJSON()).toEqual({ url: 'https://www.youtube.com/watch?v=jNQXAC9IVRw', ...(format === 'mp4' ? VIDEO_SOURCE : {}) });
       await route.fulfill({ body: bytes, headers: { 'Content-Type': format === 'mp3' ? 'audio/mpeg' : 'video/mp4', 'X-Audio-Title': 'Test%20download', 'X-Audio-Duration': '1', 'X-Audio-Bytes': String(bytes.length) } });
     });
     await page.goto(`/#yt-${format}`);
@@ -69,7 +71,12 @@ for (const format of ['mp3', 'mp4'] as const) {
       expect(await page.getByRole('img', { name: 'YouTube video thumbnail' }).evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(480);
       await page.setViewportSize({ width: 390, height: 844 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    } else expect(saved).toEqual(bytes);
+    } else {
+      expect(saved).toEqual(bytes);
+      const metadata = await parseBuffer(saved, 'video/mp4');
+      expect(metadata.format.numberOfChannels).toBeGreaterThan(0);
+      expect(metadata.format.trackInfo?.some(track => track.codecName === '<avc1>')).toBe(true);
+    }
     await expect(page.getByRole('status')).toContainText('download has started');
     const savingAgain = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Save again', exact: true }).click();
@@ -80,6 +87,7 @@ for (const format of ['mp3', 'mp4'] as const) {
 }
 
 test('invalid links make no request, upstream errors allow retry, and navigation cancels late video downloads', async ({ page }) => {
+  await videoLookupFixture(page);
   let calls = 0, finished = false;
   const bytes = await readFile('tests/fixtures/video.mp4');
   await page.route('**/api/youtube/video', async route => {
@@ -105,5 +113,18 @@ test('invalid links make no request, upstream errors allow retry, and navigation
   await page.getByRole('button', { name: 'YT → MP3', exact: true }).click();
   await expect.poll(() => finished).toBe(true);
   await expect(page.getByRole('heading', { name: 'YT → MP3.' })).toBeVisible();
+  expect(downloads).toBe(0);
+});
+
+test('rejects a silent MP4 instead of starting an incomplete download', async ({ page }) => {
+  await videoLookupFixture(page);
+  const bytes = await readFile('tests/fixtures/video-only.mp4');
+  await page.route('**/api/youtube/video', route => route.fulfill({ body: bytes, headers: { 'Content-Type': 'video/mp4', 'X-Audio-Title': 'Silent%20video', 'X-Audio-Bytes': String(bytes.length) } }));
+  let downloads = 0; page.on('download', () => downloads++);
+  await page.goto('/#yt-mp4');
+  await page.getByLabel('YouTube video link').fill('https://youtu.be/jNQXAC9IVRw');
+  await page.getByRole('button', { name: 'Download MP4', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('missing video or audio');
+  await expect(page.getByRole('button', { name: 'Download MP4', exact: true })).toBeEnabled();
   expect(downloads).toBe(0);
 });

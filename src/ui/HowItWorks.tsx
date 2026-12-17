@@ -74,7 +74,7 @@ export function HowItWorks() {
           </a>
         </li>)}</ul>
       </section>)}
-      <p className="source-notes">YouTube audio links are sent to <a href="https://samplecut.app/developers" target="_blank" rel="noopener noreferrer">Samplecut</a>; video downloads use <a href="https://freeapi.pro/alldl" target="_blank" rel="noopener noreferrer">FreeAPI</a>. Both services are reached through this site and may be temporarily unavailable. Uploaded files and audio processing stay on your device.</p>
+      <p className="source-notes">YouTube audio links are sent to <a href="https://samplecut.app/developers" target="_blank" rel="noopener noreferrer">Samplecut</a>; video links are looked up through <a href="https://docs.prexzyapis.com/" target="_blank" rel="noopener noreferrer">Prexzy APIs</a> from your browser. Downloads pass through this site. Both services may be temporarily unavailable. Uploaded files and audio processing stay on your device.</p>
       <p className="source-notes"><a href="/licenses/README.txt" target="_blank" rel="noopener noreferrer">MP3 & font license notices</a>. Hosted on <a href="https://developers.cloudflare.com/workers/static-assets/" target="_blank" rel="noopener noreferrer">Cloudflare Workers Static Assets</a>. Each project and model file retains its own terms; its source page provides the relevant license information.</p>
     </section>
   </div>;

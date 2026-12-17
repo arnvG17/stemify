@@ -1,3 +1,4 @@
+import { resolveYoutubeVideo, validateYoutubeVideo } from './youtube-video';
 export { normalizeYoutubeUrl } from '../../helper/youtube-url.mjs';
 export const YOUTUBE_API = '/api/youtube/import';
 const MAX_BYTES = 300 * 1024 * 1024;
@@ -7,16 +8,23 @@ export async function importYoutubeAudio(url: string, signal: AbortSignal, progr
   return retrieveYoutubeFile(url, 'mp3', signal, progress, downloading);
 }
 
-export async function importYoutubeVideo(url: string, signal: AbortSignal, progress: (fraction: number | undefined) => void, downloading: () => void): Promise<File> {
-  return retrieveYoutubeFile(url, 'mp4', signal, progress, downloading);
+export async function importYoutubeVideo(url: string, signal: AbortSignal, progress: (fraction: number | undefined) => void, downloading: () => void, checking?: () => void): Promise<File> {
+  const source = await resolveYoutubeVideo(url, signal);
+  const file = await retrieveYoutubeFile(url, 'mp4', signal, progress, downloading, source);
+  signal.throwIfAborted(); checking?.(); progress(undefined);
+  await validateYoutubeVideo(file);
+  signal.throwIfAborted();
+  return file;
 }
 
-async function retrieveYoutubeFile(url: string, format: 'mp3' | 'mp4', signal: AbortSignal, progress: (fraction: number | undefined) => void, downloading: () => void): Promise<File> {
+async function retrieveYoutubeFile(url: string, format: 'mp3' | 'mp4', signal: AbortSignal, progress: (fraction: number | undefined) => void, downloading: () => void, source?: { mediaUrl: string; title: string }): Promise<File> {
   const audio = format === 'mp3', type = audio ? 'audio/mpeg' : 'video/mp4';
   const failure = audio ? unavailable : 'YouTube video download is temporarily unavailable. Try again shortly.';
+  const customDomain = typeof location !== 'undefined' && ['stemify.arnv.in', 'stemify-audio.pages.dev'].includes(location.hostname);
+  const endpoint = audio ? YOUTUBE_API : customDomain ? 'https://stemify.kriv.workers.dev/api/youtube/video' : '/api/youtube/video';
   let response: Response;
   try {
-    response = await fetch(audio ? YOUTUBE_API : '/api/youtube/video', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }), signal: AbortSignal.any([signal, AbortSignal.timeout(240_000)]) });
+    response = await fetch(endpoint, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url, ...source }), signal: AbortSignal.any([signal, AbortSignal.timeout(240_000)]) });
   } catch {
     if (signal.aborted) throw new DOMException('Import cancelled.', 'AbortError');
     throw new Error('Could not reach the YouTube download service. Check your connection and try again.');

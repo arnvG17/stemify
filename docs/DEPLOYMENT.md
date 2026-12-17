@@ -3,12 +3,22 @@
 Live: https://stemify.arnv.in and https://stemify.kriv.workers.dev
 
 Cloudflare Workers Static Assets, worker `stemify`, updated 2026-12-16.
-Current Worker version: `4a237c17-0689-4e01-b5c8-58989c337b60`.
-Current Pages deployment: `e90c5341-8e48-48a8-8067-624ae5fb1730`.
+Current Worker version: `1dc226d2-fb0d-4438-8dc5-9f8b719b3c91`.
+Current Pages deployment: `170e77d1-0663-4ce5-962d-65a29dc414b9`.
+
+## MP4 with audio — published
+
+MP4 lookup now uses Prexzy's public browser API without credentials. The browser passes the selected progressive H.264/AAC address to the existing Worker, which validates the HTTPS YouTube CDN host, format and every redirect and streams at most 300 MiB. The browser verifies both tracks and the ten-minute duration before saving; no re-encoding or installed helper is needed.
+
+On stemify.arnv.in and the Pages alias, MP4 transfers call the kriv backend directly. CORS is allowed only for those two exact origins and only on the MP4 endpoint; other cross-site API calls stay blocked. The Pages proxy continues handling audio and thumbnail requests. CSP permits only the additional public lookup API and the existing kriv backend.
+
+The build, 108 unit/runtime checks and 17 browser checks passed; the downloader subset passed again after the final routing change. Live Chrome checks at 390 px downloaded the full 25,333,815-byte Big Buck Bunny MP4 through both hostnames. Native inspection found H.264 video and AAC audio, with a 596.474-second duration, and full decoding completed without errors. A 629,172-byte, 18.947-second public example also downloaded and decoded successfully on kriv. No page errors were reported. These are desktop Chrome checks at a phone viewport; physical-phone playback remains for the user's check.
+
+Reports are in ignored experiments/results/mp4-*.json. Media samples remain local and ignored. MP4 changes were built in the isolated codex/mp4-downloads checkout to preserve concurrent mobile-processing work.
 
 ## YouTube downloader sections and MP3 artwork
 
-The fourth and fifth studio tabs are YT → MP3 and YT → MP4. Home-page shortcuts open the same routes. MP3 displays a video thumbnail and embeds that JPEG as ID3v2.3 front-cover art in the saved track, retaining common source metadata and the original encoded audio. Save again reuses the tagged file. MP4 remains connected to the best-effort FreeAPI service; its retrieval problem is deferred at the user's request.
+The fourth and fifth studio tabs are YT → MP3 and YT → MP4. Home-page shortcuts open the same routes. MP3 displays a video thumbnail and embeds that JPEG as ID3v2.3 front-cover art in the saved track, retaining common source metadata and the original encoded audio. Save again reuses the tagged file. MP4 now uses Prexzy’s progressive video-with-audio endpoint, with browser validation of the video track, audio channels and ten-minute duration limit.
 
 `npm run deploy` now publishes both destinations. The custom `stemify.arnv.in` hostname uses the existing `stemify-audio` Pages project because its zone is managed outside this Cloudflare account. Pages publishes the same browser assets plus a small reviewed API proxy to the kriv Worker. No DNS migration is needed. The kriv Worker keeps its existing Assets and Rate Limit bindings.
 

@@ -1,5 +1,4 @@
 import { ID3Writer } from 'browser-id3-writer';
-import { parseBlob } from 'music-metadata';
 import { normalizeYoutubeUrl } from './youtube';
 
 export function youtubeThumbnail(url: string): string | undefined {
@@ -7,7 +6,7 @@ export function youtubeThumbnail(url: string): string | undefined {
   catch { return; }
 }
 
-/** Replace metadata without decoding, re-encoding, or copying the MP3 payload. */
+/** Add the thumbnail without parsing or decoding the MP3's audio or track metadata. */
 export async function addYoutubeCover(file: File, url: string, signal: AbortSignal): Promise<File> {
   const thumbnail = youtubeThumbnail(url);
   if (!thumbnail) throw new Error('Choose a YouTube video before adding cover art.');
@@ -16,19 +15,10 @@ export async function addYoutubeCover(file: File, url: string, signal: AbortSign
   const cover = await response.arrayBuffer();
   if (!cover.byteLength || cover.byteLength > 2 * 1024 * 1024) throw new Error('The video thumbnail could not be loaded. Try downloading again.');
   signal.throwIfAborted();
-  const metadata = await parseBlob(file, { skipCovers: true, skipPostHeaders: true });
   const writer = new ID3Writer(new ArrayBuffer(0));
-  const common = metadata.common;
-  writer.setFrame('TIT2', common.title || file.name.replace(/\.mp3$/i, ''))
+  writer.setFrame('TIT2', file.name.replace(/\.mp3$/i, ''))
     .setFrame('WOAS', normalizeYoutubeUrl(url))
     .setFrame('APIC', { type: 3, data: cover, description: 'Video thumbnail', useUnicodeEncoding: false });
-  if (common.artists?.length) writer.setFrame('TPE1', common.artists);
-  else if (common.artist) writer.setFrame('TPE1', [common.artist]);
-  if (common.album) writer.setFrame('TALB', common.album);
-  if (common.albumartist) writer.setFrame('TPE2', common.albumartist);
-  if (common.year) writer.setFrame('TYER', common.year);
-  if (common.genre?.length) writer.setFrame('TCON', common.genre);
-  if (common.track.no) writer.setFrame('TRCK', `${common.track.no}${common.track.of ? '/' + common.track.of : ''}`);
   const tag = writer.addTag();
   // ID3v2 uses a four-byte synchsafe size; v2.4 can also have a footer.
   const header = new Uint8Array(await file.slice(0, 10).arrayBuffer());

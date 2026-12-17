@@ -2,9 +2,15 @@
 
 Live: https://stemify.arnv.in and https://stemify.kriv.workers.dev
 
-Cloudflare Workers Static Assets, worker `stemify`, updated 2026-12-16.
-Current Worker version: `1dc226d2-fb0d-4438-8dc5-9f8b719b3c91`.
-Current Pages deployment: `170e77d1-0663-4ce5-962d-65a29dc414b9`.
+Cloudflare Workers Static Assets, worker `stemify`, updated 2026-12-17.
+Current Worker version: `8a4f8bf2-073a-4206-a729-951a2e4079d4`.
+Current Pages deployment: `1484f932-9206-4a63-8479-575d37246a1d`.
+
+## Phone MP3 metadata and cover fix — published
+
+Removed audio metadata parsing from cover writing. Every Download MP3 entry point now embeds the video thumbnail, including the home and tool import forms. Processing and MP4 parsers are bundled as a startup dependency rather than fetched as separate lazy format modules. Both live sites serve the new startup files successfully.
+
+The production build, deployment dry runs, 108 unit/runtime checks and 15 focused production browser checks passed. Live Chrome with Pixel 7 settings downloaded the public 19-second test video through both MP3 entry points on both sites. All four files contained the matching 15,921-byte JPEG front cover; importing the cached audio succeeded without another provider call or any parser-module request. Physical-phone testing remains with the user. Reproduce with `node scripts/validate-mp3-live.mjs`; reports are in ignored `experiments/results/mp3-*.json`.
 
 ## MP4 with audio — published
 
@@ -18,7 +24,7 @@ Reports are in ignored experiments/results/mp4-*.json. Media samples remain loca
 
 ## YouTube downloader sections and MP3 artwork
 
-The fourth and fifth studio tabs are YT → MP3 and YT → MP4. Home-page shortcuts open the same routes. MP3 displays a video thumbnail and embeds that JPEG as ID3v2.3 front-cover art in the saved track, retaining common source metadata and the original encoded audio. Save again reuses the tagged file. MP4 now uses Prexzy’s progressive video-with-audio endpoint, with browser validation of the video track, audio channels and ten-minute duration limit.
+The fourth and fifth studio tabs are YT → MP3 and YT → MP4. Home-page shortcuts open the same routes. All Download MP3 buttons display the video thumbnail and embed it as ID3v2.3 front-cover art without parsing track metadata or changing the encoded audio. The title comes from the download filename. Repeated downloads reuse the tagged file. Format parsers for processing and MP4 validation are bundled as one startup dependency, avoiding lazy parser requests after deployment. MP4 now uses Prexzy’s progressive video-with-audio endpoint, with browser validation of the video track, audio channels and ten-minute duration limit.
 
 `npm run deploy` now publishes both destinations. The custom `stemify.arnv.in` hostname uses the existing `stemify-audio` Pages project because its zone is managed outside this Cloudflare account. Pages publishes the same browser assets plus a small reviewed API proxy to the kriv Worker. No DNS migration is needed. The kriv Worker keeps its existing Assets and Rate Limit bindings.
 

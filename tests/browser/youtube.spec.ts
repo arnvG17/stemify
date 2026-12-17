@@ -1,8 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { parseBuffer } from 'music-metadata';
 
 async function importerFixture(page: Page, mode: 'success' | 'slow' | 'failed' = 'success', home = false) {
   const audio = await readFile('tests/fixtures/tone.mp3');
+  const thumbnail = await readFile('tests/fixtures/thumbnail.jpg');
+  await page.route('**/api/youtube/thumbnail?*', route => route.fulfill({ body: thumbnail, contentType: 'image/jpeg' }));
   const state = { requests: 0, urls: [] as string[], settled: false };
   await page.route('**/api/youtube/import', async route => {
     const request = route.request();
@@ -110,15 +113,30 @@ test('downloads the retrieved MP3 and then imports it without another provider r
   await page.getByRole('button', { name: 'Download MP3', exact: true }).click();
   const download = await downloading;
   expect(download.suggestedFilename()).toBe('Imported test tone.mp3');
-  expect(await readFile((await download.path())!)).toEqual(await readFile('tests/fixtures/tone.mp3'));
+  const saved = await readFile((await download.path())!);
+  const metadata = await parseBuffer(saved, 'audio/mpeg');
+  expect(metadata.common.picture?.[0].data).toEqual(new Uint8Array(await readFile('tests/fixtures/thumbnail.jpg')));
   await expect(page.locator('.tempo-track')).toHaveCount(0);
   await page.getByRole('button', { name: 'Import audio', exact: true }).click();
   await expect(page.locator('.tempo-track strong')).toHaveText('Imported test tone.mp3');
   expect(state.requests).toBe(1);
   const original = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download original audio', exact: true }).click();
-  expect(await readFile((await (await original).path())!)).toEqual(await readFile('tests/fixtures/tone.mp3'));
+  expect(await readFile((await (await original).path())!)).toEqual(saved);
   expect(state.requests).toBe(1);
+});
+
+test('phone imports MP3 after startup without fetching a lazy format parser', async ({ page }) => {
+  test.skip(process.env.STEMIFY_TEST_PREVIEW !== '1', 'Checks the production bundle.');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const requests: string[] = [];
+  await page.route(/\/assets\/[^/]*Parser[^/]*\.js/, route => { requests.push(route.request().url()); return route.abort(); });
+  await importerFixture(page);
+  await page.getByLabel('YouTube video link').fill('https://youtu.be/BaW_jenozKc');
+  await page.getByRole('button', { name: 'Import audio', exact: true }).click();
+  await expect(page.locator('.tempo-track strong')).toHaveText('Imported test tone.mp3', { timeout: 15000 });
+  await expect(page.getByLabel('Original BPM')).toBeEnabled({ timeout: 15000 });
+  expect(requests).toEqual([]);
 });
 
 test('accepts a video near the ten-minute boundary and keeps downloader controls within phone width', async ({ page }) => {

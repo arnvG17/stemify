@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Download, Play, LoaderCircle, X } from './icons';
 import { importYoutubeAudio, normalizeYoutubeUrl } from '../import/youtube';
 import { downloadSource } from '../export/download';
+import { addYoutubeCover, youtubeThumbnail } from '../import/youtube-cover';
 import type { Tool } from '../core/types';
 
 export function YouTubeImport({ tool, onImport, disabled = false, compact = false, collapsible = !compact }: { tool: Tool; onImport: (file: File) => void; disabled?: boolean; compact?: boolean; collapsible?: boolean }) {
@@ -9,7 +10,10 @@ export function YouTubeImport({ tool, onImport, disabled = false, compact = fals
   const [busy, setBusy] = useState(false), [status, setStatus] = useState(''), [error, setError] = useState(''), [progress, setProgress] = useState<number | undefined>();
   const showForm = !collapsible || (expanded ?? !!(compact && url));
   const controller = useRef<AbortController | undefined>(undefined), mounted = useRef(true);
-  const cached = useRef<{ url: string; file: File } | undefined>(undefined);
+  const cached = useRef<{ url: string; file: File; covered?: boolean } | undefined>(undefined);
+  const thumbnail = youtubeThumbnail(url);
+  const [missingThumbnail, setMissingThumbnail] = useState(false);
+  useEffect(() => setMissingThumbnail(false), [thumbnail]);
   const [action, setAction] = useState<'import' | 'download'>('import');
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; controller.current?.abort(); }; }, []);
   useEffect(() => {
@@ -26,10 +30,19 @@ export function YouTubeImport({ tool, onImport, disabled = false, compact = fals
     const cancellation = new AbortController(); controller.current = cancellation;
     setAction(nextAction); setBusy(true); setError(''); setStatus(cached.current?.url === video ? 'Opening your audio…' : 'Fetching audio with Samplecut…'); setProgress(undefined);
     try {
-      const file = cached.current?.url === video ? cached.current.file : await importYoutubeAudio(video, cancellation.signal, value => { if (mounted.current && !cancellation.signal.aborted) setProgress(value); }, () => { if (mounted.current && !cancellation.signal.aborted) setStatus('Downloading audio…'); });
+      let file = cached.current?.url === video ? cached.current.file : await importYoutubeAudio(video, cancellation.signal, value => { if (mounted.current && !cancellation.signal.aborted) setProgress(value); }, () => { if (mounted.current && !cancellation.signal.aborted) setStatus('Downloading audio…'); });
       if (cancellation.signal.aborted || !mounted.current) return;
-      cached.current = { url: video, file };
-      if (nextAction === 'download') { downloadSource(file); setStatus(`Downloaded ${file.name}. You can also import it into a tool.`); }
+      const covered = cached.current?.url === video && cached.current.covered;
+      cached.current = { url: video, file, covered };
+      if (nextAction === 'download') {
+        if (!covered) {
+          setStatus('Adding the video thumbnail as cover art…');
+          file = await addYoutubeCover(file, video, cancellation.signal);
+        }
+        if (cancellation.signal.aborted || !mounted.current) return;
+        cached.current = { url: video, file, covered: true };
+        downloadSource(file); setStatus(`Downloaded ${file.name} with cover art. You can also import it into a tool.`);
+      }
       else { onImport(file); if (mounted.current) { setStatus(`Imported ${file.name}`); setUrl(''); } }
     } catch (error) { if (mounted.current && !cancellation.signal.aborted) { setError((error as Error).message); setStatus(''); } }
     finally { if (mounted.current && controller.current === cancellation) { setBusy(false); controller.current = undefined; } }
@@ -45,6 +58,7 @@ export function YouTubeImport({ tool, onImport, disabled = false, compact = fals
           {busy && <button type="button" className="icon-button" aria-label="Cancel YouTube import" onClick={cancel}><X size={17} /></button>}
         </div>
       </form>
+      {thumbnail && !missingThumbnail && <figure className="downloader-thumbnail"><img src={thumbnail} alt="YouTube video thumbnail" width="480" height="360" onError={() => setMissingThumbnail(true)} /><figcaption><strong>Your YouTube audio</strong><span>The thumbnail is added as cover art when you download the MP3.</span></figcaption></figure>}
       {busy && <progress className="youtube-progress" aria-label="YouTube import progress" max={1} value={progress} />}
       {status && <p className="youtube-status" role="status">{status}</p>}
       {error && <p className="youtube-error" role="alert">{error}</p>}

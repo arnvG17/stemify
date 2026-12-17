@@ -25,7 +25,14 @@ export default defineConfig({
   worker: { format: 'es' },
   server: { headers, port: 5173, strictPort: true },
   preview: { headers, port: 4173, strictPort: true },
-  build: { target: 'es2022' },
+  build: {
+    target: 'es2022',
+    rolldownOptions: { output: { codeSplitting: { groups: [
+      // Load format parsers with their caller, so a later audio import never
+      // requests an obsolete lazy parser chunk after the site is redeployed.
+      { name: 'audio-metadata', test: /[\\/]node_modules[\\/]music-metadata[\\/]/ },
+    ] } } },
+  },
 });
 
 const runtimeMiddleware: Connect.NextHandleFunction = (req, res, next) => {

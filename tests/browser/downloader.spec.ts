@@ -32,6 +32,9 @@ test('both downloader tabs have their own routes and fit phone and desktop layou
 for (const format of ['mp3', 'mp4'] as const) {
   test(`saves the exact ${format.toUpperCase()} file and saves again without another provider call`, async ({ page }) => {
     const bytes = await readFile(`tests/fixtures/${format === 'mp3' ? 'tone.mp3' : 'video.mp4'}`);
+    if (format === 'mp3' && process.env.STEMIFY_TEST_PREVIEW === '1') {
+      await page.route(/\/assets\/[^/]*Parser[^/]*\.js/, route => route.abort());
+    }
     if (format === 'mp4') await videoLookupFixture(page);
     const thumbnail = await readFile('tests/fixtures/thumbnail.jpg');
     await page.route('**/api/youtube/thumbnail?*', route => route.fulfill({ body: thumbnail, contentType: 'image/jpeg' }));

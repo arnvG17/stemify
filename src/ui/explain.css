@@ -102,26 +102,17 @@
 .explain-signal-stems .explain-signal-vocals { color: var(--explain-vocal); }
 .explain-signal-stems .explain-signal-drums { color: var(--explain-drum); }
 .explain-signal-stems .explain-signal-bass { color: var(--explain-bass); }
+.explain-signal-stems li.is-muted { opacity: .38; }
+.explain-signal-figure .hero-mix-choices { display: flex; width: fit-content; max-width: 100%; margin-top: 14px; }
 .explain-signal-figure figcaption { margin-top: 13px; color: var(--explain-muted); font-size: 12px; line-height: 1.5; }
 
 .explain-section { padding-top: clamp(38px, 6vw, 75px); margin-bottom: clamp(46px, 7vw, 84px); border-top: 1px solid var(--explain-line); scroll-margin-top: 20px; }
 .explain-section h2 { max-width: 20ch; font: 400 clamp(42px, 5.9vw, 76px) / 0.96 var(--explain-serif); letter-spacing: -0.03em; }
 .explain-section-intro { display: grid; grid-template-columns: 1fr 0.8fr; gap: 18px clamp(20px, 5vw, 64px); align-items: end; margin-bottom: 28px; }
 .explain-section-intro p { max-width: 50ch; font-size: 16px; }
-.explain-browser-grid { display: grid; grid-template-columns: 1.12fr 0.88fr; gap: 16px; }
+.explain-browser-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(235px, .7fr); gap: 16px; align-items: start; }
 .explain-panel { min-width: 0; padding: clamp(17px, 2.6vw, 30px); border: 1px solid var(--explain-line); border-radius: 16px; background: var(--explain-panel); }
 .explain-panel figcaption { margin-bottom: 18px; font-size: clamp(16px, 2vw, 20px); font-weight: 750; }
-.explain-host, .explain-device { border-radius: 12px; padding: 12px 14px; }
-.explain-host { display: flex; align-items: center; gap: 12px; border: 1px solid var(--explain-line); background: var(--explain-inset); }
-.explain-host svg, .explain-device svg, .explain-steps svg { color: var(--explain-accent); flex-shrink: 0; }
-.explain-host :is(strong, span), .explain-device :is(strong, span) { display: block; }
-.explain-host span, .explain-device li span { margin-top: 3px; color: var(--explain-muted); font-size: 13px; line-height: 1.45; }
-.explain-transfer { display: flex; align-items: center; gap: 8px; padding: 10px 14px; color: var(--explain-muted); font-size: 12px; }
-.explain-transfer svg { color: var(--explain-accent); }
-.explain-device { border: 1px solid color-mix(in srgb, var(--explain-accent) 35%, var(--explain-line)); background: var(--explain-tint); }
-.explain-device h3 { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--explain-accent); }
-.explain-device ol { display: grid; gap: 12px; margin-top: 13px; }
-.explain-device li { display: flex; align-items: flex-start; gap: 12px; padding: 10px; border-radius: 8px; background: var(--explain-inset); }
 .explain-size-chart { display: flex; flex-direction: column; }
 .explain-size-chart ul { display: grid; gap: 23px; margin-block: 8px 18px; }
 .explain-size-chart li > div:first-child { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 15px; }
@@ -134,31 +125,8 @@
 .explain-notes > div { border-left: 2px solid var(--explain-tint); padding-left: 14px; }
 .explain-notes h3 { font-size: 15px; margin-bottom: 4px; }
 
-.explain-section .explain-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 16px; }
-.explain-steps li { padding: clamp(17px, 2.6vw, 28px); border: 1px solid var(--explain-line); border-radius: 16px; background: var(--explain-panel); }
-.explain-steps h3 { margin-block: 11px 7px; font-size: 17px; }
-.explain-overlap { display: grid; grid-template-columns: 0.66fr 1fr; align-items: center; gap: 18px 32px; }
-.explain-overlap figcaption { margin-bottom: 7px; }
-.explain-timeline-windows { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px 0; }
-.explain-timeline-windows span { padding: 5px 8px; border-radius: 5px; background: var(--explain-tint); color: var(--explain-ink); font-size: 12px; font-weight: 700; white-space: nowrap; }
-.explain-timeline-windows span:first-child { grid-column: 1 / 5; background: linear-gradient(90deg, var(--explain-tint) 75%, var(--explain-accent) 75%); }
-.explain-timeline-windows span:nth-child(2) { grid-column: 4 / 8; background: linear-gradient(90deg, var(--explain-accent) 25%, var(--explain-tint) 25%, var(--explain-tint) 75%, var(--explain-accent) 75%); text-align: center; }
-.explain-timeline-windows span:last-child { grid-column: 7 / 11; background: linear-gradient(90deg, var(--explain-accent) 25%, var(--explain-tint) 25%); text-align: right; }
-.explain-timeline-key { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin-top: 9px; font-size: 12px; color: var(--explain-muted); }
-.explain-timeline-key span { display: flex; align-items: center; gap: 6px; }
-.explain-timeline-key i { width: 9px; height: 9px; border-radius: 2px; background: var(--explain-accent); }
-
-.explain-youtube-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.explain-download-path { display: flex; flex-direction: column; }
-.explain-download-path header { display: flex; align-items: center; gap: 13px; padding-bottom: 16px; border-bottom: 1px solid var(--explain-line); }
-.explain-download-path header > svg { box-sizing: content-box; padding: 9px; border-radius: 9px; color: var(--explain-accent); background: var(--explain-tint); }
-.explain-download-path h3 { font-size: 23px; line-height: 1.15; }
-.explain-download-path ol { display: grid; gap: 16px; padding-block: 18px; }
-.explain-download-path li { display: flex; align-items: flex-start; gap: 11px; }
-.explain-download-path li svg { flex-shrink: 0; margin-top: 1px; color: var(--explain-accent); }
-.explain-download-path li p { margin-top: 4px; }
-.explain-download-path > a, .explain-model-links a { display: inline-flex; align-items: center; gap: 6px; color: var(--explain-accent); text-decoration: underline; text-underline-offset: 3px; }
-.explain-download-path > a { align-self: flex-start; margin-top: auto; }
+.explain-provider-links { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 15px; }
+.explain-provider-links a, .explain-model-links a { display: inline-flex; align-items: center; gap: 6px; color: var(--explain-accent); text-decoration: underline; text-underline-offset: 3px; }
 .explain-page .explain-privacy { display: flex; align-items: center; gap: 12px; margin-top: 18px; padding: 16px; border-radius: 10px; background: var(--explain-tint); }
 .explain-privacy :is(svg, strong) { color: var(--explain-accent); }
 .explain-privacy svg { flex-shrink: 0; }
@@ -180,9 +148,13 @@
 .explain-source-grid small { color: var(--explain-accent); overflow-wrap: anywhere; }
 .explain-sources .explain-caption a { text-decoration: underline; text-underline-offset: 3px; }
 
+@media (max-width: 920px) {
+  .explain-browser-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
 @media (max-width: 760px) {
   .mobile-explain-link { display: flex; width: fit-content; min-height: 44px; margin: 16px auto 0; gap: 8px; align-items: center; color: var(--green); font-weight: 700; }
-  .explain-hero, .explain-section-intro, .explain-browser-grid, .explain-section .explain-steps, .explain-overlap { grid-template-columns: 1fr; }
+  .explain-hero, .explain-section-intro { grid-template-columns: minmax(0, 1fr); }
   .explain-hero h1 { font-size: clamp(72px, 13vw, 105px); }
   .explain-section h2 { max-width: 17ch; }
 }
@@ -193,5 +165,5 @@
   .explain-return { padding-inline: 9px; font-size: 12px; }
   .explain-page .brand { font-size: 18px; }
   .explain-page .brand-mark { margin: 0; width: 30px; height: 30px; }
-  .explain-youtube-grid, .explain-notes { grid-template-columns: 1fr; }
+  .explain-notes { grid-template-columns: 1fr; }
 }

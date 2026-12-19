@@ -267,8 +267,8 @@ test('opens and reloads the explainer, preserves studio audio, and supports mobi
   await page.getByRole('link', { name: 'How it works', exact: true }).click();
   await page.getByRole('link', { name: 'YouTube downloads', exact: true }).click();
   await expect(page).toHaveURL(/\/explain#youtube$/);
-  await expect(page.getByRole('heading', { name: 'MP3', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'MP4', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'MP3', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'MP4', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Back to Stemify' }).click();
   await expect(page).toHaveURL(/#stems$/);
   await expect(page.locator('.uploaded-audio')).toContainText('Studio song.wav');

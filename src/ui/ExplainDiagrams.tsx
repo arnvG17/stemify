@@ -88,6 +88,7 @@ export function BrowserPipeline() {
         <Choice label="Processing device" value={device} options={[{ value: 'gpu', label: 'GPU' }, { value: 'cpu', label: 'CPU' }]} onChange={value => { setDevice(value); flow.select(4); }} />
       </div>
     </header>
+    <WalkthroughControls flow={flow} steps={steps} />
     <div className="model-map">
       <div className="model-external">
         <span className="diagram-zone-label">Online</span>
@@ -118,7 +119,6 @@ export function BrowserPipeline() {
         </div>
       </div>
     </div>
-    <WalkthroughControls flow={flow} steps={steps} />
   </section>;
 }
 
@@ -160,10 +160,10 @@ function Spectrogram({ values, name }: { values: string[]; name: string }) {
 }
 
 const separationSteps: Step[] = [
-  { title: 'Decode a section of the song', description: 'The browser turns the audio file into stereo samples and normalizes the signal. HTDemucs receives a short section at a time, about 7.8 seconds.' },
+  { title: 'Decode a section of the song', description: 'First the browser decodes the file into 44,100 samples per second, per stereo channel and adjusts their scale. HTDemucs works with about 7.8 seconds of those samples at a time.' },
   { title: 'Look at the sound in two ways', description: 'The waveform records how the signal changes over time. The spectrogram shows where sound energy appears at different frequencies. HTDemucs receives both representations.' },
-  { title: 'Predict the individual sources', description: 'HTDemucs learned patterns in sound during training. The model predicts sources using time and frequency information, which helps distinguish voices, drums, bass and other instruments.' },
-  { title: 'Rebuild four playable tracks', description: 'Stemify turns the predicted frequency information back into sound and adds the time-domain prediction. Overlapping sections are blended and the original levels are restored.' },
+  { title: 'Predict the individual sources', description: 'Two encoders turn the time and frequency views into learned features. A transformer helps the branches exchange information and use context. The network then predicts each source in both views.' },
+  { title: 'Rebuild four playable tracks', description: 'Stemify converts the frequency prediction back into a waveform, adds the waveform prediction for each source, blends the shared edges between sections and restores the original signal scale.' },
 ];
 
 function BranchConnector({ active, merge = false }: { active: boolean; merge?: boolean }) {
@@ -174,11 +174,10 @@ function BranchConnector({ active, merge = false }: { active: boolean; merge?: b
 }
 
 export function SeparationPipeline() {
-  const [layer, setLayer] = useState(0);
   const flow = useWalkthrough(separationSteps.length);
-  const signal = sample.signals[layer];
   return <section className="diagram-panel separation-diagram" aria-label="Interactive separation diagram">
-    <header className="diagram-header"><div><h3>Inside HTDemucs</h3><p>Select a stage to follow the signal through the model.</p></div></header>
+    <header className="diagram-header"><div><h3>Inside HTDemucs</h3><p>Select a stage to see what Stemify calculates.</p></div></header>
+    <WalkthroughControls flow={flow} steps={separationSteps} />
     <div className="separation-map">
       <Node flow={flow} index={0} icon={<FileAudio size={26} />} title="Decoded audio" subtitle="Stereo audio samples" />
       <BranchConnector active={flow.active === 1} />
@@ -191,6 +190,13 @@ export function SeparationPipeline() {
       <Connector horizontal active={flow.active === 3} />
       <Node flow={flow} index={3} icon={<AudioLines size={26} />} title="Reconstruct" subtitle="Four source estimates" />
     </div>
+  </section>;
+}
+
+export function SignalInspector() {
+  const [layer, setLayer] = useState(0);
+  const signal = sample.signals[layer];
+  return <section className="diagram-panel signal-explorer" aria-label="Interactive audio spectrum">
     <div className="signal-inspector">
       <div className="signal-inspector-heading">
         <h3>See the sound</h3>
@@ -205,7 +211,6 @@ export function SeparationPipeline() {
       </div>
       <div className="signal-footnote"><span className="intensity-key"><i aria-hidden="true" /> Quiet <span>→</span> Strong</span><span>Calculated from synthetic audio. Individual tracks illustrate the target sources.</span></div>
     </div>
-    <WalkthroughControls flow={flow} steps={separationSteps} />
   </section>;
 }
 
@@ -259,6 +264,7 @@ export function YouTubePipeline() {
   const lanes = audio ? ['Browser', 'Stemify Worker', 'Samplecut', 'YouTube source'] : ['Browser', 'Prexzy APIs', 'Stemify Worker', 'YouTube CDN'];
   return <section className="diagram-panel youtube-diagram" aria-label="Interactive YouTube download diagram">
     <header className="diagram-header"><div><h3>Follow the request</h3><p>Two formats, two different routes.</p></div><Choice label="Download format" value={format} options={[{ value: 'mp3', label: 'MP3' }, { value: 'mp4', label: 'MP4' }]} onChange={value => { setFormat(value); flow.select(0); }} /></header>
+    <WalkthroughControls flow={flow} steps={route} />
     <div className="route-board">
       <div className="route-lanes" aria-hidden="true">
         {lanes.map((name, index) => <div key={name} className={index === 0 ? 'route-browser' : ''}>{index === 0 ? <FileAudio size={23} /> : index === 3 ? <YoutubeLogo size={23} /> : <CloudArrowDown size={23} />}<strong>{name}</strong><small>{index === 0 ? 'On your device' : 'Online'}</small></div>)}
@@ -279,6 +285,5 @@ export function YouTubePipeline() {
       <div className="route-legend"><span><i /> Request or address</span><span><i /> Media bytes</span><span><Check size={14} /> Browser action</span></div>
       <div className="route-result"><span>{audio ? <FileAudio size={27} aria-hidden="true" /> : <FilmStrip size={27} aria-hidden="true" />}</span><div><strong>{audio ? 'MP3' : 'MP4'} file</strong><small>{audio ? 'Audio with thumbnail cover art when saved' : 'Video and audio in the same file'}</small></div><Download size={20} aria-hidden="true" /></div>
     </div>
-    <WalkthroughControls flow={flow} steps={route} />
   </section>;
 }

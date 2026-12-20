@@ -86,7 +86,7 @@
   gap: 15px 26px;
   padding: clamp(16px, 2.6vw, 26px);
   background: var(--explain-inset);
-  border-top: 1px solid var(--explain-line);
+  border-bottom: 1px solid var(--explain-line);
 }
 .diagram-current .diagram-step-count { font-size: 12px; font-variant-numeric: tabular-nums; font-weight: 700; color: var(--explain-accent); }
 .diagram-current h3 { margin-top: 5px; font-size: clamp(17px, 2vw, 22px); line-height: 1.25; }
@@ -125,6 +125,7 @@
 .fork-vertical { display: none; }
 .signal-inspector { padding: 0 clamp(13px, 2.5vw, 26px) clamp(16px, 2.5vw, 26px); }
 .signal-inspector-heading { padding-top: 18px; border-top: 1px solid var(--explain-line); }
+.signal-explorer .signal-inspector-heading { border-top: 0; padding-top: 22px; }
 .signal-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-block: 14px 12px; }
 .signal-tab { display: inline-flex; align-items: center; gap: 7px; min-height: 43px; padding: 8px 10px; border: 1px solid var(--explain-line); border-radius: 8px; font-weight: 700; font-size: 13px; color: var(--explain-muted); }
 .signal-tab svg { color: var(--signal-color, var(--explain-accent)); }

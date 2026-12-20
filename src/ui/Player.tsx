@@ -29,18 +29,28 @@ export function Player({ result, mix, busy, preview, onMix, onDownload, onPlay, 
     void transport.load(result.tracks, result.sampleRate, latestMix.current).then(() => {
       if (live) { transport.setMix(latestMix.current); transport.setListeningVolume(0.7); setListening(0.7); setPlayback('ready'); }
     }).catch(error => { if (live) { setPlayback('failed'); onError(String(error)); } });
-    const timer = setInterval(() => {
-      if (!live) return;
-      setPosition(transport.position());
-      if (transport.playing && transport.position() >= transport.duration) { transport.pause(); setPlaying(false); }
-    }, 60);
-    return () => { live = false; clearInterval(timer); void transport.dispose(); player.current = undefined; };
+    return () => { live = false; void transport.dispose(); player.current = undefined; };
   }, [result, onError]);
+  useEffect(() => {
+    if (!playing) return;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const update = () => {
+      const transport = player.current; if (!transport) return;
+      const current = transport.position(); setPosition(current);
+      if (current >= transport.duration) { transport.pause(); setPlaying(false); }
+    };
+    const sync = () => {
+      clearInterval(timer); timer = undefined;
+      if (!document.hidden) { update(); timer = setInterval(update, 100); }
+    };
+    sync(); document.addEventListener('visibilitychange', sync);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', sync); };
+  }, [playing]);
   useEffect(() => { player.current?.setMix(mix); }, [mix]);
   useEffect(() => { if (busy) { player.current?.pause(); setPlaying(false); } }, [busy]);
   const toggle = async () => {
     const transport = player.current; if (!transport) return;
-    if (transport.playing) transport.pause();
+    if (transport.playing) { transport.pause(); setPosition(transport.position()); }
     else { await transport.play(); if (player.current !== transport) return; if (transport.playing) onPlay(); }
     setPlaying(transport.playing);
   };

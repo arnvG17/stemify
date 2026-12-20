@@ -224,3 +224,18 @@ it('redetects the original BPM while preserving a deliberately chosen target', a
   await engine.prepareTempo(true);
   expect(engine.getSnapshot().settings).toMatchObject({ sourceBpm: 120, targetBpm: 125, bpmDetected: true });
 });
+
+it('shows reading audio only during decoding, then follows model progress', async () => {
+  WorkerStub.respond = false;
+  const engine = await setup(), stages: (string | undefined)[] = [];
+  const unsubscribe = engine.subscribe(() => stages.push(engine.getSnapshot().stage));
+  const running = engine.separate();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(stages).toContain('decoding');
+  expect(engine.getSnapshot().stage).toBe('loading');
+  const worker = WorkerStub.instances[0];
+  worker.onmessage?.({ data: { type: 'progress', id: worker.command!.id, stage: 'processing', progress: .5, detail: 'Separating audio' } });
+  expect(engine.getSnapshot()).toMatchObject({ stage: 'processing', progress: .5, detail: 'Separating audio' });
+  worker.finish(); await running; unsubscribe();
+  expect(engine.getSnapshot().operation).toBeNull();
+});

@@ -179,3 +179,13 @@
     padding-right: max(24px, env(safe-area-inset-right));
   }
 }
+
+/* Keep phone controls easy to focus without Safari's small-text zoom. */
+@media (pointer: coarse) {
+  .downloader-input-row input,
+  .youtube-import-form > input,
+  .format-select select { min-height: 44px; font-size: 16px; }
+  .stem-switches button { min-width: 44px; min-height: 44px; }
+  .stem-download, .waveform-uploader .remove-upload { min-width: 44px; min-height: 44px; }
+  .waveform.seekable { touch-action: pan-y; }
+}

@@ -58,7 +58,7 @@ export function YouTubeImport({ tool, onImport, disabled = false, compact = fals
     {showForm && <div className="youtube-body" id={panelId}>
       <form className="youtube-import-form" onSubmit={event => { event.preventDefault(); void importVideo(); }}>
         <label htmlFor={`youtube-${tool}`}>YouTube video link</label>
-        <input id={`youtube-${tool}`} type="url" required placeholder="https://www.youtube.com/watch?v=…" value={url} disabled={busy || disabled} onChange={event => { setUrl(event.target.value); setError(''); }} />
+        <input id={`youtube-${tool}`} type="url" inputMode="url" enterKeyHint="go" autoCapitalize="none" autoCorrect="off" spellCheck={false} required placeholder="https://www.youtube.com/watch?v=…" value={url} disabled={busy || disabled} onChange={event => { cached.current = undefined; setUrl(event.target.value); setError(''); }} />
         <div className="youtube-import-actions">
           <button className="primary-button" type="submit" disabled={disabled || busy || !url.trim()}>{busy && action === 'import' ? <LoadingSpinner size={14} /> : <Play size={14} />}Import audio</button>
           <button className="secondary-button youtube-download" type="button" disabled={disabled || busy || !url.trim()} onClick={() => void importVideo('download')}>{busy && action === 'download' ? <LoadingSpinner size={14} /> : <Download size={14} />}Download MP3</button>

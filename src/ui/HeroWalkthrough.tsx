@@ -1,13 +1,22 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Pause, Play, Volume2, VolumeX } from './icons';
 import walkthrough from './motion/karaoke-walkthrough.mp4';
 import poster from './motion/karaoke-walkthrough.jpg';
+
+type DataConnection = EventTarget & { saveData?: boolean; effectiveType?: string };
+const connection = () => (navigator as Navigator & { connection?: DataConnection }).connection;
+const conserveData = () => !!connection()?.saveData || ['slow-2g', '2g'].includes(connection()?.effectiveType || '');
+const subscribeData = (changed: () => void) => {
+  const current = connection(); current?.addEventListener('change', changed);
+  return () => current?.removeEventListener('change', changed);
+};
 
 export function HeroWalkthrough({ allowAutoPlay, onOpen, renderFrame }: {
   allowAutoPlay: boolean;
   onOpen: () => void;
   renderFrame: (video: ReactNode) => ReactNode;
 }) {
+  const saveData = useSyncExternalStore(subscribeData, conserveData, () => true);
   const video = useRef<HTMLVideoElement>(null);
   const intent = useRef<'play' | 'pause' | undefined>(undefined);
   const [playing, setPlaying] = useState(false);
@@ -32,7 +41,7 @@ export function HeroWalkthrough({ allowAutoPlay, onOpen, renderFrame }: {
     const player = video.current;
     if (!player) return;
     const sync = () => {
-      if (visibility === 0 || document.hidden || intent.current === 'pause' || (!allowAutoPlay && intent.current !== 'play')) {
+      if (visibility === 0 || document.hidden || intent.current === 'pause' || ((!allowAutoPlay || saveData) && intent.current !== 'play')) {
         player.pause();
       } else if (intent.current === 'play' || visibility >= .4) {
         void player.play().catch(() => {});
@@ -41,7 +50,7 @@ export function HeroWalkthrough({ allowAutoPlay, onOpen, renderFrame }: {
     sync();
     document.addEventListener('visibilitychange', sync);
     return () => document.removeEventListener('visibilitychange', sync);
-  }, [allowAutoPlay, visibility]);
+  }, [allowAutoPlay, saveData, visibility]);
 
   const toggle = () => {
     const player = video.current;

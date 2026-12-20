@@ -25,7 +25,6 @@ const projects = [
       ['wasm-media-encoders / LAME', 'arseneyr/wasm-media-encoders', 'Encodes MP3 audio in a local worker. WAV and MP3 are downloaded as individual audio files.'],
       ['Phosphor', 'phosphor-icons/react', 'Provides the duotone audio and interface icons selected from the 21st.dev catalogue.'],
       ['Lenis', 'darkroomengineering/lenis', 'Smooths desktop scrolling while preserving native touch and reduced-motion behavior.'],
-      ['Motion', 'motiondivision/motion', 'Animates the selected-file card with reduced-motion support.'],
     ],
   },
   {

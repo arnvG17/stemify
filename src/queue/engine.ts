@@ -122,7 +122,7 @@ export class ProcessingEngine {
       this.pending = { id: command.id, reject: reason => { clearTimeout(watchdog); reject(reason); } };
       worker.onmessage = ({ data }: MessageEvent<WorkerEvent>) => {
         if (token !== this.generation || data.id !== this.pending?.id) return;
-        if (data.type === 'progress') { watch(data.stage); this.emit({ progress: data.progress, detail: data.detail }); return; }
+        if (data.type === 'progress') { watch(data.stage); this.emit({ stage: data.stage, progress: data.progress, detail: data.detail }); return; }
         clearTimeout(watchdog);
         this.pending = undefined;
         // Separation's runtime heap must be gone before the player copies PCM.
@@ -184,10 +184,12 @@ export class ProcessingEngine {
       this.check(token);
       if (!plan.allowed) throw new Error(plan.reason);
       markRun(true);
+      this.emit({ stage: 'decoding' });
       const decoding = decode(file, true, plan);
       const audio = await (plan.capabilities.mobile ? withDeadline(decoding, 45_000, 'This browser stopped responding while reading the audio. Try a local WAV or MP3 file.') : decoding);
       this.check(token);
       if (audio.channels[0].length * 8 * (tool === 'stems' ? 4 : 2) > Math.min(MAX_RESULT_BYTES, plan.maxResultBytes)) throw new Error('This result exceeds this device\'s audio memory budget. Choose a shorter song.');
+      this.emit({ stage: 'loading' });
       const event = await this.request({ type: 'run', id: crypto.randomUUID(), tool, channels: audio.channels, sampleRate: audio.sampleRate,
         settings: { ...settingsForTool(tool, settings), backend: plan.backend, lowMemory: plan.lowMemory },
         ...(plan.capabilities.mobile ? { mobile: true } : {}) }, token);

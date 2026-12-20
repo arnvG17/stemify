@@ -431,10 +431,21 @@ See [benchmarks](docs/BENCHMARKS.md) for observed hardware and historical result
 | `server` | Worker route for the hosted Samplecut audio API |
 | `scripts`, `experiments` | Runtime preparation, deployment checks, and numerical diagnostics |
 
-The interface uses locally bundled Geist Sans/Mono, Phosphor icons, Lenis scrolling, and a Motion-based upload card. Demo illustrations are separate from actual audio results.
+The interface uses locally bundled fonts, Phosphor icons, native touch scrolling, desktop Lenis scrolling, and CSS upload-card animation. Demo illustrations are separate from actual audio results.
 
 ## License and project status
 
 Application source: **AGPL-3.0-only**. Dependencies and model assets retain their own terms; see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 This is a working browser studio with real local GPU/DSP processing. Wider device qualification and music listening remain ongoing work. Unsupported extras—persistent audio projects, mixer presets, batch processing, FLAC output, and alternative separation models—are not included in the current app.
+
+
+### Phone performance
+
+Touch devices use native scrolling; desktop smooth scrolling also stops when the page is hidden. The landing reveal uses coalesced scroll updates and the selected-file animation uses CSS, so the Motion library is no longer included in browser bundles. Data Saver and 2G connections require a tap before loading the walkthrough video.
+
+Playback waveforms share one cached SVG path per track instead of recreating hundreds of bars on every position update. Position polling runs only during visible playback. Phone mute, solo and download buttons have 44-pixel targets; URL fields use the URL keyboard and 16-pixel text.
+
+Downloads use browser-managed Blob buffering and at most ten progress updates per second during a transfer, plus a final completion update. Changing the link releases the previous cached file. MP3 cover writing remains independent of audio metadata parsing, and the ten-minute/300 MiB input limits remain unchanged.
+
+Run `node scripts/measure-phone.mjs <label>` against a production preview (port 5190 by default), or set `AUDIO_LAB_BASE_URL` for a deployed site. It records JavaScript bytes and synthetic Chromium Pixel 7 measurements with 4x CPU slowdown in ignored `experiments/results/phone-*.json`. These are browser-emulation measurements, not physical-phone benchmarks. `tests/browser/phone.spec.ts` checks touch layouts, Data Saver, real PCM playback, paused polling, truncated downloads and embedded covers.

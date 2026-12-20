@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { motion, useMotionValue } from 'framer-motion';
 import { HeroWalkthrough } from '../../ui/HeroWalkthrough';
 
 const motionPreference = '(prefers-reduced-motion: reduce)';
@@ -11,8 +10,11 @@ const watchReducedMotion = onChange => {
 };
 
 export default function HeroAndRecorder({ children }) {
-  const reveal = useMotionValue(0);
-  const scene = useMotionValue(0);
+  const shell = useRef(null), laptop = useRef(null), reveal = useRef(0);
+  const openScreen = value => {
+    reveal.current = Math.max(reveal.current, value);
+    laptop.current?.style.setProperty('--reveal', String(reveal.current));
+  };
   const reducedMotion = useSyncExternalStore(watchReducedMotion, prefersReducedMotion, () => true);
   const started = useRef(false);
   const [hasScrolled, setHasScrolled] = useState(false);
@@ -20,32 +22,35 @@ export default function HeroAndRecorder({ children }) {
   useEffect(() => {
     if (reducedMotion) return;
 
+    let frame = 0, available = 0;
+    const measure = () => { available = Math.max(0, document.documentElement.scrollHeight - innerHeight); schedule(); };
     const advance = () => {
-      const available = Math.max(0, document.documentElement.scrollHeight - innerHeight);
+      frame = 0;
       const distance = Math.min(available, innerWidth <= 640 ? 220 : 320);
       const offset = Math.max(0, window.scrollY);
       const progress = offset >= distance - 1 ? 1 : offset / distance;
       const depthDistance = Math.min(available, innerWidth <= 640 ? 330 : 640);
-      scene.set(depthDistance > 0 ? Math.min(1, offset / depthDistance) : 0);
-      // Once the screen has opened, scrolling back keeps it in place.
-      if (progress > reveal.get()) reveal.set(progress);
+      shell.current?.style.setProperty('--scene-progress', String(depthDistance > 0 ? Math.min(1, offset / depthDistance) : 0));
+      openScreen(progress);
       if (offset > 0 && offset >= Math.min(12, distance) - 1 && !started.current) {
-        started.current = true;
-        setHasScrolled(true);
+        started.current = true; setHasScrolled(true);
       }
     };
-
-    advance();
-    window.addEventListener('scroll', advance, { passive: true });
-    window.addEventListener('resize', advance);
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(advance); };
+    const resize = new ResizeObserver(measure);
+    resize.observe(document.documentElement);
+    measure();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', measure);
     return () => {
-      window.removeEventListener('scroll', advance);
-      window.removeEventListener('resize', advance);
+      cancelAnimationFrame(frame); resize.disconnect();
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', measure);
     };
-  }, [reducedMotion, reveal, scene]);
+  }, [reducedMotion]);
 
   const renderFrame = screen => (
-    <motion.div className="laptop" style={{ '--reveal': reveal }}>
+    <div className="laptop" ref={laptop}>
       <div className="laptop-hinge">
         <div className="bezel">
           <div className="screen">
@@ -59,11 +64,11 @@ export default function HeroAndRecorder({ children }) {
         </div>
       </div>
       <div className="laptop-base" aria-hidden="true"><i /></div>
-    </motion.div>
+    </div>
   );
 
   return (
-    <motion.div className="section-shell" style={{ '--scene-progress': scene }}>
+    <div className="section-shell" ref={shell}>
       <div className="hero-depth" aria-hidden="true" />
       <div className="hero">
         <div className="hero-content">{children}</div>
@@ -71,10 +76,10 @@ export default function HeroAndRecorder({ children }) {
       <div className="demo">
         <HeroWalkthrough
           allowAutoPlay={hasScrolled && !reducedMotion}
-          onOpen={() => reveal.set(1)}
+          onOpen={() => openScreen(1)}
           renderFrame={renderFrame}
         />
       </div>
-    </motion.div>
+    </div>
   );
 }

@@ -46,19 +46,25 @@ async function retrieveYoutubeFile(url: string, format: 'mp3' | 'mp4', signal: A
   const total = sizeHeader === null ? undefined : Number(sizeHeader);
   if (total !== undefined && (!Number.isSafeInteger(total) || total <= 0 || total > MAX_BYTES)) { await response.body.cancel(); throw new Error(`The ${format.toUpperCase()} exceeds the supported file size.`); }
   downloading();
-  const reader = response.body.getReader(), chunks: Uint8Array<ArrayBuffer>[] = [];
-  let received = 0;
-  try {
-    while (true) {
-      const { value, done } = await reader.read(); if (done) break;
-      received += value.length;
+  // Let the browser own the binary buffer instead of retaining one JS object
+  // per network chunk alongside the completed file on memory-limited phones.
+  let received = 0, lastProgress = 0;
+  const checked = response.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      signal.throwIfAborted(); received += chunk.byteLength;
       if (received > MAX_BYTES || (total !== undefined && received > total)) throw new Error('The download exceeded its size limit.');
-      chunks.push(value as Uint8Array<ArrayBuffer>); progress(total === undefined ? undefined : received / total);
-    }
-  } finally { await reader.cancel().catch(() => {}); }
+      const now = performance.now();
+      if (now - lastProgress >= 100 || received === total) {
+        progress(total === undefined ? undefined : received / total); lastProgress = now;
+      }
+      controller.enqueue(chunk);
+    },
+  }));
+  const blob = await new Response(checked).blob();
+  signal.throwIfAborted();
   if (!received || (total !== undefined && received !== total)) throw new Error('The file transfer stopped early. Try the link again.');
   let title = audio ? 'YouTube audio' : 'YouTube video';
   try { title = decodeURIComponent(response.headers.get('X-Audio-Title') || '') || title; } catch { /* Keep the fallback if a provider sends a malformed title. */ }
   const name = title.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').slice(0, 160).trim() || 'YouTube download';
-  return new File(chunks, `${name}.${format}`, { type });
+  return new File([blob], `${name}.${format}`, { type });
 }

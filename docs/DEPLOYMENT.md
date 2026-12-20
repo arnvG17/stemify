@@ -2,9 +2,19 @@
 
 Live: https://stemify.arnv.in and https://stemify.kriv.workers.dev
 
-Cloudflare Workers Static Assets, worker `stemify`, updated 2026-12-17.
-Current Worker version: `8a4f8bf2-073a-4206-a729-951a2e4079d4`.
-Current Pages deployment: `1484f932-9206-4a63-8479-575d37246a1d`.
+Cloudflare Workers Static Assets, worker `stemify`, updated 2026-12-20.
+Current Worker version: `21c71bd7-8279-401f-9e84-7520dfb06b21`.
+Current Pages deployment: `c1c5fdda-6ba5-449b-9db0-430c6912d7ea`.
+
+## Phone performance — published
+
+Replaced the two Motion uses with CSS and coalesced scroll updates, preserving the landing reveal and reduced-motion behavior. In Chromium Pixel 7 measurements, startup JavaScript on home, MP3 and tempo fell from 873,790 to 725,801 decoded bytes (16.9%). The before and final reports used the deployed site, with an additional production-preview measurement. Timing varied between runs and is not treated as a controlled speed comparison.
+
+Touch scrolling is native. Playback uses compact cached SVG paths, updates position at 100 ms only while playing and visible, and retains normal seeking, mute, solo and export behavior. Phone controls use 44-pixel targets and URL keyboards. Data Saver/2G connections wait for an explicit walkthrough play action. Pages now assigns MP4 assets the video/mp4 content type. Downloads use browser-managed Blob buffering, throttled progress and release their old cache on a changed link. MP3 cover writing and ten-minute limits are preserved. The reading-audio stage is now emitted during separation preflight.
+
+Validation: production build and both deployment previews passed, together with 109 unit/service checks and 36 production browser checks. The two browser checks that import development source directly were also run against the development server. A report-directory collision affected one test cleanup; the affected check passed when rerun sequentially with separate output directories. Source-separation UI checks use deterministic inference fixtures while decoding, playback, mixing and exports use real audio. Physical-phone testing is not claimed.
+
+Both live sites return the current startup JavaScript and correctly typed walkthrough video. The public 19-second MP4 test downloaded with both media tracks on both sites. Real MP3 downloads through both entry points on both sites contained the matching JPEG cover and imported into the tempo tool without parser requests or errors. The provider initially returned a temporary busy response; the retry succeeded after its requested interval. The phone layout and thumbnail were visually inspected with no page errors or horizontal page overflow. Reports remain in ignored experiments/results/phone-*.json, phone-live.png and mp4-*.json.
 
 ## Phone MP3 metadata and cover fix — published
 

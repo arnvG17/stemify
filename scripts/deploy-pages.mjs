@@ -11,7 +11,7 @@ const directory = join(root, buildOutput);
 const account = 'c684f1b0cb407b11feb11285da2eeaca';
 const project = 'stemify-audio';
 const mime = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'application/javascript',
-  '.mjs': 'application/javascript', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.svg': 'image/svg+xml',
+  '.mjs': 'application/javascript', '.mp4': 'video/mp4', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.svg': 'image/svg+xml',
   '.ttf': 'font/ttf', '.jpg': 'image/jpeg', '.txt': 'text/plain; charset=utf-8', '.zip': 'application/zip', '.json': 'application/json' };
 const files = [];
 async function walk(folder) {

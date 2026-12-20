@@ -205,6 +205,7 @@ test('refreshes a short tempo preview automatically and exports the full origina
 });
 
 test('tempo preserves pitch and pitch preserves tempo through the real WASM kernel', async ({ page }) => {
+  test.skip(process.env.STEMIFY_TEST_PREVIEW === '1', 'Imports source functions from the development server; production DSP exports are checked through the UI.');
   await page.goto('/#tempo');
   const outputs = await page.evaluate(async () => {
     const path = '/src/dsp/stretch.ts', { stretchAudio } = await import(path);
@@ -225,6 +226,7 @@ test('reports invalid input next to the active action', async ({ page }) => {
 });
 
 test('selects conservative CPU processing without downloading a model during the device check', async ({ page }) => {
+  test.skip(process.env.STEMIFY_TEST_PREVIEW === '1', 'Imports the source policy function; production device policy has separate UI checks.');
   const modelRequests: string[] = []; page.on('request', request => { if (request.url().includes('huggingface.co/') || request.url().includes('/__models/')) modelRequests.push(request.url()); });
   await page.goto('/#stems');
   const plan = await page.evaluate(async () => {

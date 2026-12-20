@@ -7,6 +7,7 @@ const projects = [
     description: 'The model and signal-processing libraries behind the three tools.',
     items: [
       ['HTDemucs / Demucs', 'facebookresearch/demucs', 'The source-separation model that estimates vocals, drums, bass and other instruments.'],
+      ['Kim Vocal 2 / MDX-Net', 'KimberleyJensen/kmdx-net_music-source-separation', 'Full-resolution vocal and instrumental separation, using the same model and window on phones and desktops. Distributed through Ultimate Vocal Remover; see the published author permission and model notice.'],
       ['Demucs Web', 'timcsy/demucs-web', 'Browser FFT, spectrogram preparation and reconstruction helpers used around the model.'],
       ['ONNX Runtime Web', 'microsoft/onnxruntime', 'Runs the converted separation model on your device through WebGPU or CPU/WebAssembly.'],
       ['Essentia.js', 'MTG/essentia.js', 'The browser interface used for BPM and musical-key detection.'],

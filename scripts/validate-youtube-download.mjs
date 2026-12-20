@@ -27,7 +27,6 @@ try {
   }
   const bytes = await readFile(await outcome.download.path());
   await page.getByRole('button', { name: 'Load Link', exact: true }).click();
-  await page.getByRole('region', { name: 'Device processing check' }).getByText('10 minutes', { exact: true }).waitFor();
   const original = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download original audio', exact: true }).click();
   if (!bytes.equals(await readFile(await (await original).path()))) throw new Error('The original audio changed.');

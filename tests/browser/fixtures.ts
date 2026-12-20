@@ -8,7 +8,7 @@ export function song(seconds = 2, sampleRate = 44100) {
 }
 /** Fast UI tests still decode, play, mix, and encode real PCM; model inference is deterministic here. */
 export async function separationFixture(page: Page) {
-  await page.route(/\/(?:src\/workers\/processing\.worker\.ts|assets\/processing\.worker-[^/]+\.js)(?:\?.*)?$/, route => route.fulfill({ contentType: 'text/javascript', headers: { 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cross-Origin-Opener-Policy': 'same-origin' }, body: `
+  await page.route(/\/(?:src\/workers\/(?:processing|vocals)\.worker\.ts|assets\/(?:processing|vocals)\.worker-[^/]+\.js)(?:\?.*)?$/, route => route.fulfill({ contentType: 'text/javascript', headers: { 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cross-Origin-Opener-Policy': 'same-origin' }, body: `
     self.onmessage = ({ data }) => {
       const names = data.tool === 'stems' ? ['Drums', 'Bass', 'Other', 'Vocals'] : ['Vocals', 'Instrumental'];
       const weights = data.tool === 'stems' ? [0.4, 0.2, 0.15, 0.25] : [0.25, 0.75];

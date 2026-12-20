@@ -4,7 +4,7 @@
 
 [Open Stemify](https://stemify.kriv.workers.dev) · [Stem Splitter](https://stemify.kriv.workers.dev/#stems) · [Vocal Remover](https://stemify.kriv.workers.dev/#vocals) · [BPM & Key](https://stemify.kriv.workers.dev/#tempo)
 
-Stemify is a React + TypeScript audio studio that runs its audio-processing pipeline in the browser. It separates vocals and instruments with HTDemucs, lets you balance the resulting stems, and changes tempo and pitch independently.
+Stemify is a React + TypeScript audio studio that runs its audio-processing pipeline in the browser. It separates four stems with HTDemucs and isolates vocals with Kim Vocal 2, lets you balance the resulting stems, and changes tempo and pitch independently.
 
 The website serves the application and runtime files. **Your computer supplies the CPU, GPU, and memory that process your recording.** There is no hosted audio-processing API, account system, or paid inference service.
 
@@ -71,10 +71,11 @@ Routes:
 ### Optional: prepare the model for development
 
 ```sh
-node scripts/download-model.mjs
+node scripts/download-model.mjs stems
+node scripts/download-model.mjs vocals
 ```
 
-This downloads and verifies the shared model into the ignored `experiments/models` directory. The development server can serve that specific, whitelisted model locally. This is useful when testing with fresh browser profiles.
+These commands download and verify each pinned model into the ignored `experiments/models` directory. The development server serves only explicitly whitelisted model files locally. This is useful when testing with fresh browser profiles.
 
 Production builds do not include that directory or the model weights.
 
@@ -113,7 +114,7 @@ flowchart TD
     A["Choose one local audio file"] --> B["Browser metadata and decode"]
     B --> C{"Selected tool"}
     C -->|Stems / vocals| D["CPU: normalize, segment, prepare spectrogram"]
-    D --> E["Your GPU: HTDemucs through ONNX Runtime Web"]
+    D --> E["Your GPU or CPU: selected model through ONNX Runtime Web"]
     E --> F["CPU: reconstruct and overlap-add aligned stems"]
     C -->|BPM / key| G["CPU/WASM: analyse an excerpt"]
     G --> H["CPU/WASM: render tempo/pitch preview"]
@@ -143,33 +144,34 @@ The first run includes model download, runtime initialization, and GPU setup. It
 
 ### Current model and processing profile
 
-Both separation tools share the same model file.
+Each tool uses the same full-resolution model on phones and desktops.
 
-| Setting | Current value |
-| --- | --- |
-| Model | HTDemucs, converted to ONNX |
-| Source | `timcsy/demucs-web-onnx` on Hugging Face |
-| Pinned revision | `92e33df61cfc9eb820272aaa62d2ef6dcf4d950d` |
-| File | `htdemucs_embedded.onnx` |
-| Download size | 180,534,758 bytes, about 172 MiB |
-| Processing rate | 44,100 Hz, stereo |
-| Segment length | 343,980 samples, 7.8 seconds |
-| Segment overlap | 25% |
-| Precision | Full precision / Float32 |
-| Website execution provider | Automatic GPU/CPU device triage; the GPU profile remains unchanged |
-| Profile ID | `htdemucs-webgpu-25-v1` |
+| Setting | Stem Splitter | Vocal Remover |
+| --- | --- | --- |
+| Model | HTDemucs | Kim Vocal 2 (MDX-Net) |
+| Source | `timcsy/demucs-web-onnx` | `aaatmy/uvr-mdx-net-onnx` |
+| Pinned revision | `92e33df61cfc9eb820272aaa62d2ef6dcf4d950d` | `1d1cf7c799e578a6ba1167c6ecbb010fe4c92649` |
+| File | `htdemucs_embedded.onnx` | `Kim_Vocal_2.onnx` |
+| Download size | 180,534,758 bytes (172 MiB) | 66,759,214 bytes (64 MiB) |
+| Processing rate | 44,100 Hz, stereo | 44,100 Hz, stereo |
+| Segment length | 343,980 samples (7.8 seconds) | 122,368 core samples (2.77 seconds) |
+| Segment overlap | 25% | 25% |
+| Precision | Float32 | Float32 |
+| Profile ID | `htdemucs-webgpu-25-v1` | `kim-vocal2-44k-128-v1` |
+
+The vocal model uses a 128-frame spectrogram window on both device types. After verifying the original model, the loader adjusts its two declared time dimensions; weights and graph operations remain intact. This reduces working memory compared with the original 256-frame window. Phones never switch to a lower-rate vocal model. CPU vocal separation uses a dedicated WASM worker with up to two threads when browser isolation and hardware allow it; WebGPU uses the same weights and window.
 
 The exact hash and manifest live in [the model registry](src/models/registry.ts). Model provenance and dependency terms are recorded in [third-party notices](THIRD_PARTY_NOTICES.md).
 
 ### From one mixture to aligned stems
 
-The CPU first applies reversible global normalization. Each fixed-size segment produces waveform and spectrogram inputs for the model. ONNX Runtime dispatches the neural graph to the local GPU.
+For four-stem separation, the CPU first applies reversible global normalization. Each fixed-size segment produces waveform and spectrogram inputs for the model. ONNX Runtime dispatches the neural graph to the local GPU.
 
 The worker reads the model outputs, reconstructs the frequency-domain contribution, and combines overlapping segments with weighted overlap-add. Finally, it reverses normalization and builds waveform peaks for display. Input/output tensors are disposed after use.
 
 The stems retain their shared timeline and stereo alignment. They are not individually peak-normalized, so their relative levels remain useful for mixing.
 
-**Vocal Remover uses the same model.** It takes the estimated vocal stem and computes:
+**Vocal Remover uses Kim Vocal 2.** It prepares a stereo spectrogram, predicts the vocal spectrum, and reconstructs overlapping windows. It then computes:
 
 ```text
 instrumental = original decoded mixture − aligned estimated vocals
@@ -179,9 +181,9 @@ This does not guarantee perfect isolation. Bleed and artifacts depend on the rec
 
 ### Is there a CPU fallback?
 
-**Automatic mode prefers a suitable WebGPU adapter and can use CPU/WASM.** The device panel shows the chosen engine and recording limit. A GPU initialization or inference error may trigger one CPU retry in a fresh worker. Download, integrity and invalid-audio errors do not trigger that retry. Explicit GPU mode reports its failure without switching engines.
+**Automatic mode prefers a suitable WebGPU adapter and can use CPU/WASM.** The desktop device panel shows the chosen engine and recording limit. Phones select the engine automatically and hide processor settings. A GPU initialization or inference error may trigger one CPU retry in a fresh worker. Download, integrity and invalid-audio errors do not trigger that retry. Explicit GPU mode reports its failure without switching engines.
 
-Both engines use the same pinned full-precision model, 44.1 kHz stereo and 25% overlap. All eligible devices accept recordings up to **10 minutes and 300 MiB**, with a 1 GiB result-PCM limit. Phones, unknown memory reports, fewer than four logical cores, or a memory report below 8 GiB use **Careful mode** with reduced memory retention; they no longer receive separate 30/60-second or 64 MiB result caps. A memory report of 2 GiB or less still blocks the separation model. These checks are not measurements of free memory or a guarantee that a long recording fits a particular phone.
+Both engines use the same pinned full-precision model, 44.1 kHz stereo and 25% overlap. All eligible devices accept recordings up to **10 minutes and 300 MiB**, with a 1 GiB result-PCM limit. Phones, unknown memory reports, fewer than four logical cores, or a memory report below 8 GiB use **Careful mode** with reduced memory retention; they no longer receive separate 30/60-second or 64 MiB result caps. A memory report of 2 GiB or less blocks the four-stem model; the smaller vocal model allows reported 2 GiB devices and blocks reports of 1 GiB or less. These checks are not measurements of free memory or a guarantee that a long recording fits a particular phone.
 
 Careful mode disables the CPU allocation arena and memory-pattern retention. Spectrum reconstruction uses views of one stem at a time instead of copying all four. The separation worker is terminated before playback buffers are created, releasing its WASM heap and GPU resources.
 
@@ -398,7 +400,8 @@ Browser tests cover real decoding, tempo/pitch DSP, playback, WAV/MP3 encoding, 
 To test actual GPU separation, prepare the model and start `npm run dev`, then use a second terminal:
 
 ```sh
-node scripts/download-model.mjs
+node scripts/download-model.mjs stems
+node scripts/download-model.mjs vocals
 node scripts/smoke-studio.mjs
 ```
 
@@ -449,3 +452,9 @@ Playback waveforms share one cached SVG path per track instead of recreating hun
 Downloads use browser-managed Blob buffering and at most ten progress updates per second during a transfer, plus a final completion update. Changing the link releases the previous cached file. MP3 cover writing remains independent of audio metadata parsing, and the ten-minute/300 MiB input limits remain unchanged.
 
 Run `node scripts/measure-phone.mjs <label>` against a production preview (port 5190 by default), or set `AUDIO_LAB_BASE_URL` for a deployed site. It records JavaScript bytes and synthetic Chromium Pixel 7 measurements with 4x CPU slowdown in ignored `experiments/results/phone-*.json`. These are browser-emulation measurements, not physical-phone benchmarks. `tests/browser/phone.spec.ts` checks touch layouts, Data Saver, real PCM playback, paused polling, truncated downloads and embedded covers.
+
+### Phone vocal quality checks
+
+The new vocal model was compared with known isolated sources from eight 6.8-second stereo reference mixtures at 44.1 kHz. It improved vocal SDR on all eight versus both the former phone Open-Unmix model and the desktop HTDemucs vocal output. The median new vocal SDR was 9.32 dB. These short reference clips are useful regression evidence, not a promise of perfect separation on every recording.
+
+Run `node scripts/benchmark-phone-separation.mjs phone <audio-file>` and the corresponding `desktop` command against a development server on port 5200, or set `AUDIO_LAB_BASE_URL`. The script performs real inference, saves both WAV downloads, and records the model, sample count, engine and network activity under ignored `experiments/results/vocal-quality`. Without an audio argument it runs the locally prepared reference mixtures. Android browser emulation verifies the phone code path; it does not measure a physical phone's speed, memory or thermal behavior.

@@ -144,7 +144,7 @@ try {
       }
       const actions = page.locator('.mixer-card');
       const metrics = JSON.parse(await actions.getAttribute('data-metrics'));
-      if (metrics.engine !== 'WebGPU' || metrics.profile !== 'htdemucs-webgpu-25-v1' || metrics.modelSha256 !== MODELS[tool].sha256 || metrics.overlap !== .25) throw new Error('The actual inference configuration differs from the approved recipe.');
+      if (metrics.engine !== 'WebGPU' || metrics.profile !== (tool === 'vocals' ? MODELS.vocals.id : 'htdemucs-webgpu-25-v1') || metrics.modelSha256 !== MODELS[tool].sha256 || metrics.overlap !== .25) throw new Error('The actual inference configuration differs from the approved recipe.');
       if (Number(await actions.getAttribute('data-sample-count')) !== testCase.samples || Number(await actions.getAttribute('data-sample-rate')) !== 44100) throw new Error('Result alignment failed.');
       await page.waitForFunction(() => {
         const play = document.querySelector('button[aria-label="Play audio"]');

@@ -29,6 +29,6 @@ describe('Float32 WAV', () => {
 });
 describe('model registry', () => {
   it('uses immutable revisions with integrity hashes and exact sizes', () => {
-    for (const model of Object.values(MODELS)) { expect(model.revision).toMatch(/^[a-f0-9]{40}$/); expect(model.sha256).toMatch(/^[a-f0-9]{64}$/); expect(model.bytes).toBe(180534758); expect(modelUrl(model)).not.toContain('/main/'); }
+    for (const model of Object.values(MODELS)) { expect(model.revision).toMatch(/^[a-f0-9]{40}$/); expect(model.sha256).toMatch(/^[a-f0-9]{64}$/); expect(model.bytes).toBe(model.vocalOnly ? 66759214 : 180534758); expect(modelUrl(model)).not.toContain('/main/'); }
   });
 });

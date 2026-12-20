@@ -1,0 +1,12 @@
+.operation-card.separation-status { display: block; padding: 18px 20px 12px; border-radius: 16px; }
+.operation-card.separation-status > .separation-status-wave { display: flex; align-items: center; justify-content: center; height: 66px; gap: 5px; margin: 0 0 12px; }
+.separation-status-wave i { display: block; flex: 0 0 5px; height: var(--height); border-radius: 10px; background: var(--green); transform-origin: center; animation: separation-pulse 1.4s ease-in-out infinite; animation-delay: calc(var(--bar) * -110ms); }
+.operation-card.separation-status > .separation-status-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.separation-status-heading strong { font-size: clamp(16px, 3.8vw, 20px); line-height: 1.35; }
+.separation-status-heading > span { color: var(--green); font-size: 14px; font-variant-numeric: tabular-nums; }
+.operation-card.separation-status > .separation-status-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
+.separation-status-bottom > span { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.separation-status-bottom .text-button { min-height: 44px; padding: 8px 12px; }
+.separation-status progress { margin-top: 16px; }
+@keyframes separation-pulse { 0%, 100% { transform: scaleY(.35); opacity: .5; } 50% { transform: scaleY(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .separation-status-wave i { animation: none; transform: none; opacity: .8; } }

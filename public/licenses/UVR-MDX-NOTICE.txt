@@ -1,0 +1,42 @@
+# License notice
+
+The three ONNX files in this repository are unmodified copies of the public model assets
+published by the Ultimate Vocal Remover (UVR) project at
+<https://github.com/TRvlvr/model_repo/releases/tag/all_public_uvr_models>.
+
+The UVR repository <https://github.com/Anjok07/ultimatevocalremovergui> states in its README
+(section "License", retrieved 2026-10-28):
+
+> The **Ultimate Vocal Remover GUI** code is MIT-licensed.
+>
+> **Please Note:** For all third-party application developers who wish to use our models,
+> please honor the MIT license by providing credit to UVR and its developers.
+
+GitHub's repository metadata reports the project license as MIT. At the time of mirroring the
+repository root did not contain a standalone LICENSE file, and the model weights carry no
+separate license text of their own. This mirror therefore relies on the statement above,
+applies the MIT license to the model files as the UVR authors request, and provides the
+credit they ask for:
+
+- UVR core developers: **Anjok07** and **aufr33** (trained UVR-MDX-NET-Inst_HQ_4 and UVR-MDX-NET-Voc_FT)
+- **kuielab / Woosung Choi, Minseok Kim et al.** (original MDX-Net architecture and training code, MIT)
+
+## Kim_Vocal_2
+
+`Kim_Vocal_2.onnx` was **not** trained by the UVR core developers. It was trained independently by
+**KimberleyJensen** (<https://github.com/KimberleyJensen/kmdx-net_music-source-separation>) using the
+kuielab mdx-net code, and UVR distributes it in its public model list. The UVR MIT statement above
+therefore does not cover it, and neither the author's repository nor the weights carry a license file.
+
+The author granted public permission in issue #3 of that repository on 2026-10-02 (retrieved 2026-10-29):
+
+> You are free to use the MDX-Net model Kim_Vocal_2 (Kim_Vocal_2.onnx) in any way you like,
+> including for commercial use.
+
+<https://github.com/KimberleyJensen/kmdx-net_music-source-separation/issues/3>
+
+This mirror redistributes Kim_Vocal_2 on the basis of that statement, which is a permission grant
+rather than a formal license; users should cite it as such.
+
+If the upstream authors publish different terms for the weights, those terms take precedence
+over this notice. Contact the mirror maintainer to have files removed.

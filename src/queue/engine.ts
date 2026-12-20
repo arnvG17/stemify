@@ -10,7 +10,7 @@ import { withDeadline } from '../core/deadline';
 interface Snapshot {
   file?: File; tool: Tool; settings: Settings; analysis?: Analysis; result?: AudioResult;
   revision: number; heardRevision: number | null; mix: MixState; dirty: boolean;
-  operation: Operation | null; stage?: Stage; progress: number; detail: string; error: string;
+  operation: Operation | null; stage?: Stage; etaSeconds?: number; progress: number; detail: string; error: string;
   devicePlan?: DevicePlan;
 }
 const emptyMix = (): MixState => ({ volumes: [], muted: [], solo: null });
@@ -40,7 +40,7 @@ export class ProcessingEngine {
   setNotice = (error: string) => this.emit({ error });
   inspectDevice = async () => {
     this.capabilities = await inspectDevice();
-    const plan = planDevice(this.capabilities, this.snapshot.settings.backend, this.recovering);
+    const plan = planDevice(this.capabilities, this.capabilities.mobile ? 'auto' : this.snapshot.settings.backend, this.recovering, this.snapshot.tool);
     this.emit({ devicePlan: plan });
     return plan;
   };
@@ -54,14 +54,14 @@ export class ProcessingEngine {
   }
   cancel = () => { this.stop(); this.emit({ operation: null, progress: 0, detail: 'Cancelled. You can try again.' }); };
   release = () => { if (!this.pending) { this.worker?.terminate(); this.worker = undefined; clearTimeout(this.idle); } };
-  private begin(operation: Operation) { this.stop(); this.emit({ operation, stage: undefined, error: '', progress: 0, detail: '' }); return this.generation; }
+  private begin(operation: Operation) { this.stop(); this.emit({ operation, stage: undefined, etaSeconds: undefined, error: '', progress: 0, detail: '' }); return this.generation; }
   private fail(error: unknown, token: number) {
     if (token === this.generation) {
       const memoryPressure = error instanceof MemoryPressureError || isMemoryPressure(error);
       if (memoryPressure) this.recovering = true;
       markRun(memoryPressure); this.release();
       this.emit({ operation: null, progress: 0,
-        ...(memoryPressure && this.capabilities ? { devicePlan: planDevice(this.capabilities, this.snapshot.settings.backend, true) } : {}),
+        ...(memoryPressure && this.capabilities ? { devicePlan: planDevice(this.capabilities, this.capabilities.mobile ? 'auto' : this.snapshot.settings.backend, true, this.snapshot.tool) } : {}),
         error: memoryPressure ? 'This device ran out of memory. Try a clip of 15 seconds or less; waiting longer cannot fix a memory limit.' : error instanceof Error ? error.message : String(error) });
     }
   }
@@ -85,7 +85,7 @@ export class ProcessingEngine {
     this.stop();
     const settings = settingsForTool(this.snapshot.tool, { ...this.snapshot.settings, ...update });
     this.emit({ settings, revision: this.snapshot.revision + 1, heardRevision: null, result: undefined, operation: null, error: '', dirty: !!this.snapshot.file,
-      devicePlan: this.capabilities ? planDevice(this.capabilities, settings.backend, this.recovering) : undefined });
+      devicePlan: this.capabilities ? planDevice(this.capabilities, this.capabilities.mobile ? 'auto' : settings.backend, this.recovering, this.snapshot.tool) : undefined });
     if (this.snapshot.tool === 'tempo' && this.snapshot.file && this.decoded && validTempo(settings)) {
       this.emit({ operation: 'preview', detail: 'Preparing preview…' });
       this.timer = setTimeout(() => { void this.preview(); }, 400);
@@ -99,7 +99,9 @@ export class ProcessingEngine {
 
   private request(command: WorkerCommand & { id: string }, token: number): Promise<WorkerEvent> {
     this.check(token); clearTimeout(this.idle);
-    this.worker ??= new Worker(new URL('../workers/processing.worker.ts', import.meta.url), { type: 'module' });
+    this.worker ??= command.type === 'run' && command.tool === 'vocals' && command.settings.backend === 'wasm'
+      ? new Worker(new URL('../workers/vocals.worker.ts', import.meta.url), { type: 'module' })
+      : new Worker(new URL('../workers/processing.worker.ts', import.meta.url), { type: 'module' });
     const worker = this.worker;
     return new Promise((resolve, reject) => {
       let watchdog: ReturnType<typeof setTimeout> | undefined;
@@ -122,7 +124,7 @@ export class ProcessingEngine {
       this.pending = { id: command.id, reject: reason => { clearTimeout(watchdog); reject(reason); } };
       worker.onmessage = ({ data }: MessageEvent<WorkerEvent>) => {
         if (token !== this.generation || data.id !== this.pending?.id) return;
-        if (data.type === 'progress') { watch(data.stage); this.emit({ stage: data.stage, progress: data.progress, detail: data.detail }); return; }
+        if (data.type === 'progress') { watch(data.stage); this.emit({ stage: data.stage, etaSeconds: data.etaSeconds, progress: data.progress, detail: data.detail }); return; }
         clearTimeout(watchdog);
         this.pending = undefined;
         // Separation's runtime heap must be gone before the player copies PCM.
@@ -206,7 +208,7 @@ export class ProcessingEngine {
       catch (error) {
         if (!(error instanceof GpuInferenceError) || settings.backend !== 'auto' || plan.backend !== 'webgpu') throw error;
         this.check(token); this.release();
-        const fallback = planDevice(plan.capabilities, 'wasm', this.recovering);
+        const fallback = planDevice(plan.capabilities, 'wasm', this.recovering, tool);
         this.emit({ devicePlan: fallback, progress: 0, detail: 'The GPU could not finish. Retrying once on CPU with conservative limits…' });
         await runAttempt(fallback);
       }

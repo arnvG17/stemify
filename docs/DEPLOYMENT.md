@@ -3,8 +3,20 @@
 Live: https://stemify.arnv.in and https://stemify.kriv.workers.dev
 
 Cloudflare Workers Static Assets, worker `stemify`, updated 2026-12-20.
-Current Worker version: `21c71bd7-8279-401f-9e84-7520dfb06b21`.
-Current Pages deployment: `c1c5fdda-6ba5-449b-9db0-430c6912d7ea`.
+Current Worker version: `2f59d099-dfb6-4ba1-a65c-11ee950df1af`.
+Current Pages deployment: `06127182-c0dc-493a-a1ac-1f68cfc79f40`.
+
+## Phone vocal quality and simpler controls - published
+
+Phones select processing automatically and hide the processor panel, routine memory/GPU copy, sample-rate labels and the original-level explanation. The new waveform loader shows the current stage, actual progress, elapsed time, a remaining-time estimate after the first section and Cancel. Reduced motion is respected and the timer pauses its updates while the page is hidden.
+
+Vocal Remover uses the same full-resolution Kim Vocal 2 model, Float32 processing, 128-frame window and 25% overlap on phone and desktop. Four-stem separation retains HTDemucs. CPU vocals use a dedicated smaller WASM runtime with up to two threads, or one on devices reporting at most 2 GiB. No server processing or visitor-installed helper was added.
+
+The new model improved all eight isolated-source reference comparisons against both the previous phone and desktop vocal output. Actual browser downloads reached 9.321 dB median vocal SDR, versus 7.708 dB for the previous desktop output. A real 90-second music conversion exported both complete 44.1 kHz stereo tracks on Android CPU/WASM and desktop WebGPU paths, with 117.06 dB vocal and 112.28 dB instrumental numerical agreement. These are browser-emulation and desktop-hardware checks, not physical-phone qualification or a guarantee of perfect isolation. See [quality evidence](PHONE_VOCAL_QUALITY.md).
+
+TypeScript, the production build, deployment previews and all 116 unit checks passed. Development browser checks passed 41 scenarios. All 38 applicable production browser checks passed (four development-source diagnostics run separately). These cover the built loader, metadata parser bundling, cover art, MP4 validation and the merged first-principles explainer. Development-only diagnostics import TypeScript source and run against the development server; export protection and cancellation both passed there after being invoked once in the wrong environment. Actual six-second four-stem and vocal smoke checks passed playback, individual WAV and mixed WAV export. The latest committed explainer update was preserved during integration.
+
+Both public hostnames serve main-kxGqbKJ_.js with COOP/COEP isolation. Fresh Android CPU/WASM conversions downloaded the pinned model, completed three inference sections and exported both complete 299,880-sample stereo WAVs on both sites. Their audio matches the desktop reference at more than 117 dB numerical SNR, with no page errors, audio uploads or horizontal page overflow. The new phone loader and output were visually checked. Raw reports and images stay in ignored experiments/results/vocal-quality/live-*.
 
 ## Phone performance — published
 

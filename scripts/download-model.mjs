@@ -2,7 +2,9 @@ import { createHash } from 'node:crypto';
 import { mkdir, open, rename, unlink, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { MODELS, modelUrl } from '../src/models/registry.ts';
-const model = MODELS.stems;
+const kind = process.argv[2] || 'stems';
+if (kind !== 'stems' && kind !== 'vocals') throw new Error('Choose stems or vocals.');
+const model = MODELS[kind];
 const folder = resolve(import.meta.dirname, '../experiments/models');
 const target = resolve(folder, model.file), partial = `${target}.partial`;
 await mkdir(folder, { recursive: true });
@@ -24,5 +26,5 @@ try {
   }
   if (received !== model.bytes || hash.digest('hex') !== model.sha256) throw new Error('Model integrity check failed.');
   await file.close(); await rename(partial, target);
-  console.log(`Verified ${model.file}. Both separation tools share this model.`);
+  console.log(`Verified ${model.file}. Ready for local separation tests.`);
 } catch (error) { await file.close().catch(() => {}); await unlink(partial).catch(() => {}); throw error; }

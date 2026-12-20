@@ -39,3 +39,9 @@ it('reconstructs one stem from the original tensor without copying four spectra'
   expect([spec.leftReal[0], spec.leftImag[22], spec.rightReal[61], spec.rightImag[size - 1]]).toEqual([12.25, 13.25, 14.25, 15.25]);
   expect(standaloneMask(data)).toHaveLength(4);
 });
+
+it('keeps full-resolution vocal separation available on a two-GiB phone without enabling the larger four-stem model', () => {
+  const phone = { ...desktop, mobile: true, memoryGiB: 2, gpu: false };
+  expect(planDevice(phone, 'auto', false, 'vocals')).toMatchObject({ allowed: true, maxDuration: 600, backend: 'wasm', lowMemory: true });
+  expect(planDevice(phone, 'auto', false, 'stems').allowed).toBe(false);
+});

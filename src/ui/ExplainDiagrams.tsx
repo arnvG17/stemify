@@ -82,7 +82,7 @@ export function BrowserPipeline() {
   ];
   return <section className="diagram-panel model-diagram" aria-label="Interactive browser model diagram">
     <header className="diagram-header">
-      <div><h3>From the internet to your device</h3><p>Change the conditions or select a stage.</p></div>
+      <div><h3>From the internet to your device</h3><p>Four-stem example. Change the conditions or select a stage.</p></div>
       <div className="diagram-options">
         <Choice label="Model cache state" value={visit} options={[{ value: 'first', label: 'First use' }, { value: 'cached', label: 'Model cached' }]} onChange={value => { setVisit(value); flow.select(0); }} />
         <Choice label="Processing device" value={device} options={[{ value: 'gpu', label: 'GPU' }, { value: 'cpu', label: 'CPU' }]} onChange={value => { setDevice(value); flow.select(4); }} />

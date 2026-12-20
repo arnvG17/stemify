@@ -15,8 +15,6 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   page.on('crash', () => console.log('The browser renderer crashed during the check.'));
   await page.goto(base + '#stems');
-  await page.getByLabel('Processing mode', { exact: true }).selectOption('webgpu');
-  await page.getByRole('region', { name: 'Device processing check' }).getByText('10 minutes', { exact: true }).waitFor();
   await page.getByLabel('Choose audio file', { exact: true }).setInputFiles(file);
   const started = Date.now();
   await page.getByRole('button', { name: 'Create stems', exact: true }).click();

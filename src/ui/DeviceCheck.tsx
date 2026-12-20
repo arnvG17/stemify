@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { usePhoneLayout } from './usePhoneLayout';
 import type { Backend } from '../core/types';
 import type { DevicePlan } from '../core/device';
 import { Cpu } from './icons';
@@ -8,7 +9,9 @@ export function DeviceCheck({ plan, requested, busy, onInspect, onBackend }: {
   plan?: DevicePlan; requested: Backend; busy: boolean;
   onInspect: () => Promise<unknown>; onBackend: (backend: Backend) => void;
 }) {
+  const phone = usePhoneLayout();
   useEffect(() => { void onInspect(); }, [onInspect]);
+  if (phone) return null;
   const limit = plan?.maxDuration === 600 ? '10 minutes' : `${plan?.maxDuration} seconds`;
   return <section className="device-check" aria-label="Device processing check">
     <h2 className="device-check-title"><Cpu size={19} aria-hidden="true" />Processing settings</h2>

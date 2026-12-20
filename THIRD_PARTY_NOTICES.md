@@ -21,6 +21,7 @@ Audio Lab's source is AGPL-3.0-only. This notice does not relicense any upstream
 | Framer Motion | https://github.com/motiondivision/motion | MIT; public/licenses/Motion-MIT.txt |
 | Demucs Web FFT helpers | https://github.com/timcsy/demucs-web | MIT; full notice in `src/vendor/demucs-web/LICENSE` |
 | Demucs architecture | https://github.com/facebookresearch/demucs | Upstream repository MIT |
+| Kim Vocal 2 / MDX-Net | https://github.com/KimberleyJensen/kmdx-net_music-source-separation | Author's public use permission in issue #3; UVR distribution credits and provenance in public/licenses/UVR-MDX-NOTICE.txt |
 | Optional helper: yt-dlp | https://github.com/yt-dlp/yt-dlp | Upstream Unlicense; standalone bundles retain their own third-party terms |
 | Optional helper: FFmpeg Windows essentials | https://www.gyan.dev/ffmpeg/builds/ | Upstream build GPLv3; installer retains the archive license |
 | Optional portable Node.js | https://nodejs.org/ | Upstream Node.js license and included third-party notices retained from the archive |

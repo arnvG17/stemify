@@ -28,8 +28,10 @@ const stems = [
 ];
 
 const modelSizes = [
-  { name: 'HTDemucs', use: 'Four stems or a vocal pair', bytes: MODELS.stems.bytes },
-  { name: 'ONNX Runtime Web', use: 'WebAssembly engine that runs HTDemucs', bytes: BINARY_BYTES },
+  { name: 'HTDemucs', use: 'Four individual stems', bytes: MODELS.stems.bytes },
+  { name: 'Studio vocals', use: 'Vocals and instrumental on phone or desktop', bytes: MODELS.vocals.bytes },
+  { name: 'ONNX Runtime Web', use: 'GPU and four-stem WebAssembly engine', bytes: BINARY_BYTES },
+  { name: 'CPU vocal runtime', use: 'Smaller engine for vocal separation on CPU', bytes: 14848852 },
 ];
 
 function Chapter({ id, title, children }: { id: string; title: string; children: ReactNode }) {
@@ -118,7 +120,7 @@ function SeparationGraphic() {
 function SeparationSection() {
   return <Chapter id="separation" title="How the model separates a song">
     <div className="lesson-prose">
-      <p>Stemify uses <strong>Hybrid Transformer Demucs (HTDemucs)</strong>. It examines the waveform as well as the spectrogram. Each view has clues the other might miss.</p>
+      <p>The four-stem tool uses <strong>Hybrid Transformer Demucs (HTDemucs)</strong>. It examines the waveform as well as the spectrogram. Each view has clues the other might miss.</p>
       <ol className="lesson-numbered">
         <li><strong>Encode.</strong> The network extracts useful sound patterns from both views and represents them in smaller groups of learned features.</li>
         <li><strong>Share context.</strong> A transformer helps the two branches exchange information and consider how sounds relate across the recording.</li>
@@ -126,6 +128,7 @@ function SeparationSection() {
       </ol>
       <p className="lesson-reference"><a href="https://arxiv.org/abs/2211.08553" target="_blank" rel="noopener noreferrer">HTDemucs research paper <ArrowUpRight size={14} aria-hidden="true" /></a></p>
     </div>
+    <div className="lesson-prose"><p>The Vocal Remover uses Kim Vocal 2, a model focused on estimating the voice from a stereo spectrogram. It runs at 44.1 kHz with the same weights and processing window on phone and desktop. The diagram below shows the four-stem HTDemucs model.</p></div>
     <SeparationPipeline />
     <div className="lesson-prose"><h3>Why split a long song into short windows?</h3><p>Processing all the samples at once would require much more memory. Stemify sends about 7.8 seconds to HTDemucs at a time. It overlaps the windows so two neighbouring predictions can be blended at their shared boundary, reducing abrupt changes when the full tracks are stitched together.</p></div>
     <OverlapDiagram />
@@ -144,7 +147,7 @@ function BrowserSection() {
       <p>To achieve that, two things must be available on your device.</p>
     </div>
     <dl className="lesson-two-pieces"><div><dt>The model file (.onnx)</dt><dd>Describes the math operations and contains the weights learned during training. ONNX is a portable format for models.</dd></div><div><dt>The execution engine</dt><dd>ONNX Runtime Web reads the model file and performs its calculations using your device.</dd></div></dl>
-    <div className="lesson-prose"><p>Both are large. The model is hosted upstream on Hugging Face and downloaded only when separation is needed. Stemify hosts the smaller browser engine separately. Its WebAssembly binary is split into two pieces to fit the hosting limits. The browser joins and verifies the pieces before use.</p></div>
+    <div className="lesson-prose"><p>Both are large. The model is hosted upstream on Hugging Face and downloaded only when separation is needed. Stemify hosts the smaller browser engine separately. The larger GPU and four-stem WebAssembly engine is split into two pieces to fit the hosting limits. The browser joins and verifies the pieces before use. CPU vocal separation uses a smaller engine served in one file.</p></div>
     <figure className="explain-panel explain-size-chart lesson-download-sizes" aria-labelledby="size-caption">
       <figcaption id="size-caption">How much needs to be downloaded?</figcaption>
       <ul>{modelSizes.map(model => <li key={model.name}>

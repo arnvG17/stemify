@@ -13,7 +13,9 @@ import { HeroUpload } from './HeroUpload';
 import HeroAndRecorder from '../sections/hero-and-recorder/App.jsx';
 import '../sections/hero-and-recorder/style.css';
 import { AudioUploadCard } from '../components/ui/audio-upload-card';
-import { LoadingDots, LoadingLines, LoadingProgress } from '../components/ui/media-loaders';
+import { LoadingLines } from '../components/ui/media-loaders';
+import { ProcessingStatus } from './ProcessingStatus';
+import { usePhoneLayout } from './usePhoneLayout';
 import { DeviceCheck } from './DeviceCheck';
 import { downloadSource } from '../export/download';
 import demoPeaks from './stem-demo-peaks.json';
@@ -49,6 +51,7 @@ function savedTheme(): 'dark' | 'light' {
 }
 
 export function App() {
+  const phone = usePhoneLayout();
   const state = useSyncExternalStore(engine.subscribe, engine.getSnapshot);
   const [explaining, setExplaining] = useState(isExplainPage);
   const studioOrigin = useRef<{ href: string; trigger: HTMLElement; scroll: number } | null>(null);
@@ -62,7 +65,6 @@ export function App() {
   const { tool, settings, result, file, operation } = state, metadata = tools[tool], busy = !!operation;
   const tempo = tool === 'tempo', downloadReady = !!result && !busy && (!tempo || state.heardRevision === state.revision);
   const readingAudio = (operation === 'separating' || operation === 'analysing') && state.stage === 'decoding';
-  const progress = state.progress > 0 ? state.progress : undefined;
   const stagingSource = !!file && !result && !tempo;
   const guarded = (action: () => void) => { if (engine.getSnapshot().dirty) { pending.current = action; setDialog('discard'); } else action(); };
   const showSection = (next: Section) => {
@@ -161,13 +163,7 @@ export function App() {
   };
   const notice = state.error && <div className="notice" role="alert"><CircleHelp size={19} /><span>{state.error}</span><button className="icon-button" aria-label="Dismiss message" onClick={() => engine.setNotice('')}><X size={17} /></button></div>;
   const originalAudio = file && <div className="source-download"><button className="text-button" onClick={() => downloadSource(file)}><Download size={16} />Download original audio</button></div>;
-  const operationStatus = operation && <section className="operation-card" role="status" aria-label="Processing status">
-    <div><LoadingDots /><div>
-      <strong>{operation === 'analysing' ? 'Finding your rhythm' : operation === 'preview' ? 'Preparing preview' : operation === 'rendering' ? 'Rendering full track' : operation === 'encoding' ? 'Preparing download' : 'Separating your song'}</strong>
-      <span>{state.detail || 'Working on your device…'}</span>
-    </div>{progress !== undefined && <span className="progress-number">{Math.round(progress * 100)}%</span>}<button className="text-button" onClick={engine.cancel}>Cancel</button></div>
-    <LoadingProgress label="Processing progress" value={progress} />
-  </section>;
+  const operationStatus = operation && <ProcessingStatus key={operation} operation={operation} stage={state.stage} progress={state.progress} etaSeconds={state.etaSeconds} tool={tool} onCancel={engine.cancel} />;
   const menuTool = (item: Exclude<Section, 'home'>) => {
     const { icon: Icon, label } = sections[item];
     return <a key={item} href={'/#' + item} aria-current={section === item ? 'page' : undefined} onClick={event => followSection(event, item)}><Icon size={19} aria-hidden="true" />{label}</a>;
@@ -238,9 +234,9 @@ export function App() {
         </section>}
         {!stagingSource && operationStatus}
         {result && <section className="mixer-card" aria-label={tempo ? 'Tempo preview' : 'Stem mixer'} data-metrics={JSON.stringify(result.metrics)} data-sample-count={result.tracks[0].channels[0].length} data-sample-rate={result.sampleRate} data-separation-profile={tempo ? undefined : result.metrics.profile}>
-          <header className="mixer-heading"><div><h2>{file.name}</h2><p>{result.sampleRate / 1000} kHz <span>·</span> {tempo ? 'Up to 60 seconds of source audio' : `${result.tracks.length} stems · ${clock(result.duration)}`}</p></div><div className="export-controls"><label className="format-select"><span className="sr-only">Export format</span><select aria-label="Export format" disabled={busy} value={format} onChange={event => setFormat(event.target.value as ExportFormat)}><option value="wav">WAV</option><option value="mp3">MP3</option></select></label><button className="primary-button" disabled={!downloadReady} onClick={() => void engine.download(format)}><Download size={18} />{tempo ? 'Download full track' : 'Download mix'}</button></div></header>
+          <header className="mixer-heading"><div><h2>{file.name}</h2><p>{!phone && <>{result.sampleRate / 1000} kHz <span>·</span></>} {tempo ? 'Up to 60 seconds of source audio' : `${result.tracks.length} stems · ${clock(result.duration)}`}</p></div><div className="export-controls"><label className="format-select"><span className="sr-only">Export format</span><select aria-label="Export format" disabled={busy} value={format} onChange={event => setFormat(event.target.value as ExportFormat)}><option value="wav">WAV</option><option value="mp3">MP3</option></select></label><button className="primary-button" disabled={!downloadReady} onClick={() => void engine.download(format)}><Download size={18} />{tempo ? 'Download full track' : 'Download mix'}</button></div></header>
           <Player result={result} mix={state.mix} busy={busy || explaining} preview={tempo} onMix={mix => engine.setMix(mix)} onDownload={index => void engine.download(format, index)} onPlay={() => engine.markHeard(state.revision)} onError={engine.setNotice} />
-          <div className="mixer-footer">{tempo ? <span>{state.heardRevision === state.revision ? <><Check size={14} />Ready to export the full song</> : <><Headphones size={14} />Play your preview to unlock the full download</>}</span> : <><span>Stem downloads keep their original levels.</span><button className="text-button" disabled={busy} onClick={() => engine.setMix({ volumes: result.tracks.map(() => 1), muted: tool === 'vocals' ? [result.tracks.findIndex(track => track.name === 'Vocals')] : [], solo: null })}><RotateCcw size={14} />Reset mix</button></>}</div>
+          <div className="mixer-footer">{tempo ? <span>{state.heardRevision === state.revision ? <><Check size={14} />Ready to export the full song</> : <><Headphones size={14} />Play your preview to unlock the full download</>}</span> : <>{!phone && <span>Stem downloads keep their original levels.</span>}<button className="text-button" disabled={busy} onClick={() => engine.setMix({ volumes: result.tracks.map(() => 1), muted: tool === 'vocals' ? [result.tracks.findIndex(track => track.name === 'Vocals')] : [], solo: null })}><RotateCcw size={14} />Reset mix</button></>}</div>
         </section>}
         {!busy && !result && tempo && state.detail.startsWith('Cancelled') && <button className="secondary-button" onClick={() => void engine.prepareTempo()}>Refresh preview</button>}
       </>}
@@ -260,7 +256,9 @@ export function App() {
       <div className="dialog-heading"><h2 id="dialog-title">{dialog === 'navigation' ? 'Workspace' : dialog === 'discard' ? 'Leave this mix?' : 'Models & storage'}</h2><button className="icon-button" aria-label={dialog === 'navigation' ? 'Close menu' : 'Close dialog'} onClick={() => { pending.current = undefined; setDialog(null); }}><X size={20} /></button></div>
       {dialog === 'navigation' ? workspaceMenu : <>
       {dialog === 'discard' ? <><p id="discard-description">Your current mix has unsaved changes. Download it first, or discard it to continue.</p><div className="dialog-actions"><button className="secondary-button" onClick={() => { pending.current = undefined; setDialog(null); }}>Keep working</button><button className="danger-button" onClick={() => { const action = pending.current; pending.current = undefined; setDialog(null); action?.(); }}>Discard changes</button></div></> : <>
-        <p>One shared HTDemucs model. Downloaded once, cached on this device.</p><div className="model-info"><HardDrive size={26} /><div><strong>HTDemucs · GPU or CPU</strong><span>44.1 kHz stereo · 25% overlap · 172 MB</span></div><span className="status-pill">{cached.length ? 'Cached' : 'Not downloaded'}</span></div><p>Automatic mode checks GPU features, reported device memory and CPU cores. Phones use conservative recording limits and reduced memory retention. Both engines use the same full-precision model and 25% overlap. This cannot guarantee that the model fits every phone.</p><button className="secondary-button" disabled={busy} onClick={() => { engine.release(); void clearModelCache().then(() => { setCached([]); }); }}><Trash2 size={16} />Clear model cache</button><details><summary>Model details</summary><p>{MODELS.stems.name}</p><code>{MODELS.stems.sha256}</code></details>
+        {!phone && <p>Saved models are reused for later songs.</p>}
+        <div className="model-list">{Object.values(MODELS).map(model => <div className="model-info" key={model.id}><HardDrive size={24} /><div><strong>{model.name}</strong>{!phone && <span>{Math.round(model.bytes / 1024 ** 2)} MB</span>}</div><span className="status-pill">{cached.includes(model.id) ? 'Cached' : 'Not downloaded'}</span></div>)}</div>
+        <button className="secondary-button" disabled={busy} onClick={() => { engine.release(); void clearModelCache().then(() => { setCached([]); }); }}><Trash2 size={16} />Clear model cache</button>
       </>}
       </>}
     </dialog>

@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
 test('MP3 resamples to 44.1 kHz and protects an over-range stereo signal with one shared gain', async ({ page }) => {
+  test.skip(process.env.STEMIFY_TEST_PREVIEW === '1', 'Imports development-only TypeScript modules.');
   await page.goto('/');
   const event = page.waitForEvent('download');
   await page.evaluate(async () => {
@@ -22,6 +23,7 @@ test('MP3 resamples to 44.1 kHz and protects an over-range stereo signal with on
 });
 
 test('cancelling chunked encoding cannot trigger a late download', async ({ page }) => {
+  test.skip(process.env.STEMIFY_TEST_PREVIEW === '1', 'Imports development-only TypeScript modules.');
   await page.goto('/');
   const downloads: string[] = []; page.on('download', download => downloads.push(download.suggestedFilename()));
   const aborted = await page.evaluate(async () => {

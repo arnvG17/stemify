@@ -8,13 +8,15 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true });
 try {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
     userAgent: 'Mozilla/5.0 (Linux; Android 14; Diagnostic) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36' });
-  await context.addInitScript(() => Object.defineProperty(navigator, 'deviceMemory', { value: 4 }));
+  await context.addInitScript(backend => {
+    Object.defineProperty(navigator, 'deviceMemory', { value: 4 });
+    if (backend === 'wasm') Object.defineProperty(navigator, 'gpu', { value: undefined });
+  }, backend);
   const page = await context.newPage(), errors = [], transmissions = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('request', request => { if (!['GET', 'HEAD'].includes(request.method())) transmissions.push(request.url()); });
   page.on('console', message => { if (message.type() === 'error') console.log('CONSOLE:', message.text().slice(0, 200)); });
   await page.goto(`${baseUrl}#stems`);
-  await page.getByLabel('Processing mode', { exact: true }).selectOption(backend);
   await page.getByLabel('Choose audio file', { exact: true }).setInputFiles('experiments/results/fixture.wav');
   const started = Date.now();
   await page.getByRole('button', { name: 'Create stems', exact: true }).click();

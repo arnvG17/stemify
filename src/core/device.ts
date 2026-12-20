@@ -1,4 +1,4 @@
-import { MAX_DURATION, MAX_FILE_BYTES, MAX_RESULT_BYTES, type Backend } from './types';
+import { MAX_DURATION, MAX_FILE_BYTES, MAX_RESULT_BYTES, type Backend, type Tool } from './types';
 
 export interface DeviceCapabilities {
   mobile: boolean; memoryGiB?: number; cores: number; gpu: boolean;
@@ -24,11 +24,11 @@ export function markRun(active: boolean) {
 }
 
 /** Device signals choose the engine and memory-retention settings, not clip length. */
-export function planDevice(capabilities: DeviceCapabilities, requested: Backend = 'auto', recovering = false): DevicePlan {
+export function planDevice(capabilities: DeviceCapabilities, requested: Backend = 'auto', recovering = false, tool: Tool = 'stems'): DevicePlan {
   const { mobile, memoryGiB, cores, gpu, maxBufferSize, maxStorageBufferBindingSize } = capabilities;
   const usableGpu = gpu && (maxBufferSize === undefined || maxBufferSize >= 256 * MiB) && (maxStorageBufferBindingSize === undefined || maxStorageBufferBindingSize >= 128 * MiB);
   const backend = requested === 'wasm' || !usableGpu ? 'wasm' : 'webgpu';
-  const allowed = !(memoryGiB !== undefined && memoryGiB <= 2) && !(requested === 'webgpu' && !usableGpu);
+  const allowed = !(memoryGiB !== undefined && memoryGiB <= (tool === 'vocals' ? 1 : 2)) && !(requested === 'webgpu' && !usableGpu);
   const careful = mobile || backend === 'wasm' || memoryGiB === undefined || memoryGiB < 8 || cores < 4 || recovering;
   const tier = !allowed ? 'limited' : careful ? 'careful' : 'standard';
   const maxDuration = allowed ? MAX_DURATION : 0;

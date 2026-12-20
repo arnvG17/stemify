@@ -51,7 +51,8 @@ test('opens Karaoke BGM as the first studio tab and remains usable at every view
   await expect(page.locator('body')).toHaveCSS('font-family', /Satoshi/);
   await expect(page.locator('.file-hint')).toHaveCSS('font-family', /Satoshi/);
   await page.getByRole('button', { name: 'Model settings' }).click();
-  await expect(page.getByRole('dialog')).toContainText('25% overlap');
+  await expect(page.getByRole('dialog')).toContainText('Studio vocals');
+  await expect(page.getByRole('dialog')).toContainText('HTDemucs');
   await page.getByRole('button', { name: 'Close dialog' }).click();
   await page.getByRole('link', { name: 'How it works', exact: true }).click();
   await expect(page).toHaveURL(/\/explain$/);
@@ -205,6 +206,7 @@ test('refreshes a short tempo preview automatically and exports the full origina
 });
 
 test('tempo preserves pitch and pitch preserves tempo through the real WASM kernel', async ({ page }) => {
+  test.skip(process.env.STEMIFY_TEST_PREVIEW === '1', 'Imports development-only TypeScript modules.');
   test.skip(process.env.STEMIFY_TEST_PREVIEW === '1', 'Imports source functions from the development server; production DSP exports are checked through the UI.');
   await page.goto('/#tempo');
   const outputs = await page.evaluate(async () => {

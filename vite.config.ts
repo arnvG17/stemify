@@ -57,6 +57,7 @@ const testModelMiddleware: Connect.NextHandleFunction = (req, res, next) => {
   if (!path?.startsWith('/__models/')) return next();
   const assets: Record<string, string> = {
     e5e425c17683f163a472462eb5f5a4ffcd11c31858d57fbd0833b012d8b88077: 'htdemucs_embedded.onnx',
+    ce74ef3b6a6024ce44211a07be9cf8bc6d87728cc852a68ab34eb8e58cde9c8b: 'Kim_Vocal_2.onnx',
     d05c269d0178d2a72ad484b10b11dd370193fc923201c3b27a99f848745db70a: 'htdemucs_fp16weights.onnx',
   };
   const filename = assets[path.slice('/__models/'.length)];

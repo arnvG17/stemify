@@ -21,6 +21,14 @@ if (createHash('sha256').update(wasm).digest('hex') !== 'ca319e9539cd0f1e291cf56
 const split = Math.ceil(wasm.length / 2);
 await writeFile(resolve(target, `${runtimeName}.0.wasm`), wasm.subarray(0, split));
 await writeFile(resolve(target, `${runtimeName}.1.wasm`), wasm.subarray(split));
+// Vocal separation on CPU uses the smaller runtime without GPU setup.
+const cpuRuntime = 'ort-wasm-simd-threaded';
+const cpuLoader = await readFile(resolve(ort, `${cpuRuntime}.mjs`), 'utf8');
+if (/\bnew\s+Function\b/.test(cpuLoader)) throw new Error('The CPU ORT loader requires a CSP review.');
+const cpuBinary = await readFile(resolve(ort, `${cpuRuntime}.wasm`));
+if (createHash('sha256').update(cpuBinary).digest('hex') !== '4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d') throw new Error('CPU ORT binary changed; review the runtime manifest.');
+await writeFile(resolve(target, `${cpuRuntime}.mjs`), cpuLoader);
+await writeFile(resolve(target, `${cpuRuntime}.wasm`), cpuBinary);
 const essentia = resolve(root, 'node_modules/essentia.js/dist');
 for (const file of ['essentia-wasm.es.js', 'essentia.js-core.es.js', 'essentia-wasm.web.wasm']) {
   try {

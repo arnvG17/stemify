@@ -15,11 +15,12 @@ const report = [], base = process.env.AUDIO_LAB_BASE_URL ?? 'http://127.0.0.1:51
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1080 }, acceptDownloads: true });
   page.setDefaultTimeout(360_000);
+  page.on('dialog', dialog => dialog.accept());
   const errors = [], writes = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('request', request => { if (!['GET', 'HEAD'].includes(request.method())) writes.push(request.url()); });
   for (const tool of ['stems', 'vocals']) {
-    await page.goto(base + '#' + tool);
+    await page.goto(base + '?smoke=' + Date.now() + '#' + tool);
     await page.getByLabel('Choose audio file').setInputFiles(input);
     const started = Date.now(); await page.getByRole('button', { name: tool === 'stems' ? 'Create stems' : 'Remove vocals', exact: true }).click();
     while (!await page.getByRole('region', { name: 'Stem mixer' }).count()) {
@@ -30,7 +31,7 @@ try {
     }
     const mixer = page.getByRole('region', { name: 'Stem mixer' });
     const metrics = JSON.parse(await mixer.getAttribute('data-metrics'));
-    if (metrics.profile !== 'htdemucs-webgpu-25-v1' || metrics.modelSha256 !== MODELS.stems.sha256 || metrics.overlap !== 0.25) throw new Error('Separation profile changed.');
+    if (metrics.profile !== (tool === 'vocals' ? MODELS.vocals.id : 'htdemucs-webgpu-25-v1') || metrics.modelSha256 !== MODELS[tool].sha256 || metrics.overlap !== 0.25) throw new Error('Separation profile changed.');
     if (Number(await mixer.getAttribute('data-sample-count')) !== samples || Number(await mixer.getAttribute('data-sample-rate')) !== sampleRate) throw new Error('Invalid result alignment.');
     const names = tool === 'stems' ? ['Vocals', 'Drums', 'Bass', 'Other'] : ['Vocals', 'Instrumental'];
     await page.getByRole('button', { name: 'Play audio', exact: true }).click();

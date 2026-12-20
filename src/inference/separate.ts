@@ -1,4 +1,5 @@
 import * as ort from 'onnxruntime-web/webgpu';
+import { separateStudioVocals } from './studio-vocals';
 import { MODELS, type ModelDescriptor } from '../models/registry';
 import { loadModel } from '../models/cache';
 import { makePeaks, segmentStarts, transitionWindow } from './segments';
@@ -64,6 +65,7 @@ async function getSession(model: ModelDescriptor, settings: Settings, progress: 
 }
 export async function releaseSession() { if (loaded) { const current = loaded; loaded = undefined; await current.session.release(); } }
 export async function separate(channels: Float32Array[], settings: Settings, vocalOnly: boolean, progress: (p: Progress) => void, mobile = false): Promise<{ tracks: Track[]; metrics: Metrics }> {
+  if (vocalOnly) return separateStudioVocals(channels, settings, progress, mobile, ort);
   const started = performance.now(), model = vocalOnly ? MODELS.vocals : MODELS.stems;
   const { mean, std } = normalization(channels);
   const { session, engine } = await getSession(model, settings, progress, mobile);

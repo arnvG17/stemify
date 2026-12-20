@@ -56,3 +56,9 @@ The dedicated configuration in `deploy/static/cloudflare.config.ts` updates the 
 All three production browser-policy checks passed against the live URL: recording rejection before full decode/model download, recovery after reload, and refusal on a reported 2 GiB device. Reproduce with `npx playwright test --config playwright.production.config.ts`.
 
 The full live GPU smoke also passed at 390 px with emulated phone signals: a fresh public model download, five-segment separation of the 30-second fixture, playback, and all four downloaded WAVs. All outputs retained 1,323,000 samples per channel and the existing 88.20–96.36 dB numerical reference parity. Total wall time was 140.0 seconds, including 90.8 seconds of model download/runtime preparation. There were no uncaught page errors, audio uploads or horizontal overflow. Report: `experiments/results/device-webgpu-live.json` (ignored). This is production-site verification in desktop Chrome, not physical-phone memory qualification.
+
+## Full-resolution vocal pair update
+
+The vocal-pair tool now uses the smaller Kim Vocal 2 model with the same 44.1 kHz Float32 recipe on phone and desktop. Four-stem separation keeps HTDemucs. Reported 2 GiB devices may run the vocal-pair tool; reports of 1 GiB or less are rejected. The four-stem threshold remains 2 GiB or less. These are admission checks, not guarantees of free RAM.
+
+Phones select processing automatically and hide the processor settings panel. The separation loader shows the current stage, actual progress, elapsed time and an estimate after the first completed section. See [phone vocal quality](PHONE_VOCAL_QUALITY.md) for reference-source comparisons and browser parity evidence. The existing phone smoke script selects CPU/GPU through emulated device capabilities instead of the hidden desktop selector.

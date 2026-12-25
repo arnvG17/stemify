@@ -4,10 +4,11 @@ import { mkdir, writeFile, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 const base=process.env.AUDIO_LAB_BASE_URL||'http://127.0.0.1:5200';
 const folder=resolve(process.env.STEMIFY_BENCHMARK_RESULTS||'experiments/results/vocal-quality');await mkdir(folder,{recursive:true});
-const candidates=(await readdir(folder)).filter(x=>x.endsWith('-mix.wav')).sort();
+const sources=resolve(process.env.STEMIFY_BENCHMARK_INPUTS||folder);
+const candidates=(await readdir(sources)).filter(x=>x.endsWith('-mix.wav')).sort();
 const args=process.argv.slice(2),mode=args[0]||'desktop';
 assert.ok(['desktop','phone'].includes(mode));
-const cases=args[1]?[resolve(args[1])]:candidates.map(x=>join(folder,x));
+const cases=args[1]?[resolve(args[1])]:candidates.map(x=>join(sources,x));
 assert.ok(cases.length, 'Supply an audio file or prepare the reference mixtures first.');
 const browser=await chromium.launch({channel:'chrome',headless:true});
 try{

@@ -4,7 +4,17 @@ The Vocal Remover now uses Kim Vocal 2 at 44.1 kHz stereo on both phone and desk
 
 The model is pinned by revision, size and SHA-256 in `src/models/registry.ts`. Its original weights and graph operations are unchanged. A verified model receives two declared time-dimension changes for a 128-frame window. The same window, 25% overlap and Float32 processing are used by GPU and CPU. CPU vocal runs use a smaller dedicated WASM runtime and automatic threading. No audio is uploaded.
 
-## Reference source quality
+## Single-pass bleed reduction
+
+Each model output is cleaned before the inverse transform. Both channels share a smooth gain based on vocal and backing energy in a five-frame by five-bin neighborhood. The instrumental uses the original recording minus the cleaned vocal. The extra two scratch buffers use 3 MiB per worker, and the number of inference sections stays the same.
+
+We compared eight real browser WAV pairs against the previous release on the same eight clips described below. For vocals, we measured unwanted energy in bins where the reference voice was at least 20 dB below the backing. For instrumentals we reversed the roles. We used a 4,096-sample Hann window with a 1,024-sample hop. Mean spill reduction was 0.48 dB in the vocal track (8 of 8 improved) and 0.16 dB in the instrumental (7 of 8 improved, one worsened by 0.024 dB). Median vocal SDR moved from 9.321 to 9.316 dB. All pairs summed to the decoded input within 6e-8 amplitude. These metrics measure spill in source-dominated regions and overall reconstruction error. Voices and instruments that overlap can still be audible in each other.
+
+For clip 02, the Chromium phone CPU and desktop GPU estimates agreed at 123.08 dB numerical SNR for vocals and 125.32 dB for backing. The phone profile ran three sections on both builds. The 6.8-second clip took 52.72 seconds before and 27.99 seconds after on a computer with varying load. The cleanup alone took 26-29 ms per warmed section over nine runs on this machine. Device speed varies.
+
+Use separate folders for input mixtures and exported estimates by setting `STEMIFY_BENCHMARK_INPUTS` and `STEMIFY_BENCHMARK_RESULTS` before running the browser benchmark.
+
+## Previous single-pass reference scores
 
 Eight local 6.8-second stereo mixtures were reconstructed from the supplied isolated vocal, bass, drum and other streams. All scores use the same 44.1 kHz reference. Older phone estimates were resampled from 22.05 kHz before comparison. The previous desktop and new desktop estimates are actual WebGPU browser WAV downloads. Native CPU estimates were separately checked against the new browser implementation.
 

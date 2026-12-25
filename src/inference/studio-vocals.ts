@@ -55,9 +55,59 @@ async function createSession(settings: Settings, progress: (p: Progress) => void
   }
 }
 
+/**
+ * Suppress quiet remnants only where one source dominates the surrounding
+ * spectrum. Share one decision across stereo, real and imaginary components.
+ * Five bins by five frames cover about 29 Hz and 116 ms. Reuse the scratch
+ * planes across sections so working memory stays independent of song length.
+ */
+export function makeBleedFilter(bins: number, frames: number) {
+  const plane = bins * frames;
+  const eighthPower = (x: number) => {
+    const square = x * x, fourth = square * square;
+    return fourth * fourth;
+  };
+  const vocal = new Float32Array(plane), backing = new Float32Array(plane);
+  return (mix: Float32Array, estimate: Float32Array) => {
+    for (let i = 0; i < plane; i++) {
+      let voice = 0, music = 0;
+      for (let k = i; k < 4 * plane; k += plane) {
+        const v = estimate[k] * COMPENSATE, b = mix[k] - v;
+        voice += v * v;
+        music += b * b;
+      }
+      vocal[i] = voice;
+      backing[i] = music;
+    }
+    for (let bin = 0; bin < bins; bin++) {
+      const first = Math.max(0, bin - 2) * frames;
+      const last = Math.min(bins, bin + 3) * frames;
+      for (let f = 0; f < frames; f++) {
+        let v = 0, b = 0;
+        for (let row = first; row < last; row += frames) {
+          const stop = row + Math.min(frames, f + 3);
+          for (let j = row + Math.max(0, f - 2); j < stop; j++) {
+            v += vocal[j];
+            b += backing[j];
+          }
+        }
+        // A smooth knee leaves shared harmonics close to the model estimate.
+        const ratio = v / (v + b + 1e-14);
+        const suppress = .35 * eighthPower(1 - ratio);
+        const recover = .2 * eighthPower(ratio);
+        for (let k = bin * frames + f; k < 4 * plane; k += plane) {
+          const residual = mix[k] / COMPENSATE - estimate[k];
+          estimate[k] += recover * residual - suppress * estimate[k];
+        }
+      }
+    }
+  };
+}
+
 export function vocalEstimator(session: Pick<Ort.InferenceSession, 'run'>, ort: Runtime) {
   const transform = mixedRadixFft(FFT), hann = getHannWindow(FFT), frame = new Float32Array(FFT);
   const packed = new Float32Array(4 * PLANE);
+  const reduceBleed = makeBleedFilter(BINS, FRAMES);
   return async (channels: Float32Array[], start: number, count: number): Promise<Float32Array[]> => {
     const length = channels[0].length;
     for (let c = 0; c < 2; c++) for (let f = 0; f < FRAMES; f++) {
@@ -77,6 +127,7 @@ export function vocalEstimator(session: Pick<Ort.InferenceSession, 'run'>, ort: 
       if (!output || output.dims.join(',') !== `1,4,${BINS},${FRAMES}`) throw new Error('The vocal model returned an unexpected shape.');
       const values = await output.getData();
       if (!(values instanceof Float32Array)) throw new Error('The vocal model returned an unexpected audio type.');
+      reduceBleed(packed, values);
       const weights = new Float32Array(count);
       return channels.map((_, c) => {
         const samples = new Float32Array(count), offset = c * 2 * PLANE;
@@ -138,5 +189,5 @@ export async function separateStudioVocals(channels: Float32Array[], settings: S
   for (let c = 0; c < 2; c++) for (let i = 0; i < length; i++) channels[c][i] -= vocals[c][i];
   const tracks = [{ name: 'Vocals', channels: vocals, peaks: makePeaks(vocals) }, { name: 'Instrumental', channels, peaks: makePeaks(channels) }];
   return { tracks, metrics: { elapsedMs: performance.now() - started, inferenceMs, loadMs, engine, segments: starts.length,
-    profile: STUDIO_VOCALS_MODEL.id, modelSha256: STUDIO_VOCALS_MODEL.sha256, overlap: .25 } };
+    profile: STUDIO_VOCALS_MODEL.id + '-clean', modelSha256: STUDIO_VOCALS_MODEL.sha256, overlap: .25 } };
 }

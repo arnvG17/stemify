@@ -3,8 +3,8 @@
 Live: https://stemify.arnv.in and https://stemify.kriv.workers.dev
 
 Cloudflare Workers Static Assets, worker `stemify`, updated 2026-12-20.
-Current Worker version: `2f59d099-dfb6-4ba1-a65c-11ee950df1af`.
-Current Pages deployment: `06127182-c0dc-493a-a1ac-1f68cfc79f40`.
+Current Worker version: `d4b87074-9599-4866-842f-1dac49259432`.
+Current Pages deployment: `1a2fc147-7625-4e24-a82d-07f17e3c76f3`.
 
 ## Phone vocal quality and simpler controls - published
 

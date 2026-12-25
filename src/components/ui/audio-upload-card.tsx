@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { FileAudio, Upload, X } from '../../ui/icons';
 import { LoadingLines, LoadingSpinner } from './media-loaders';
+import { FileUploadTile } from './file-upload';
 import './audio-upload-card.css';
 
 interface AudioUploadCardProps {
@@ -16,9 +17,8 @@ interface AudioUploadCardProps {
 /** Adapted from the supplied AudioUploadCard; selection goes into the real local session. */
 export function AudioUploadCard({ file, reading = false, landing = false, onBrowse, onFiles, onRemove, sourceActions, children }: AudioUploadCardProps) {
   const [dragging, setDragging] = useState(false);
-  const label = landing ? 'Upload audio' : 'Browse files';
-  return <section className={`audio-upload-card waveform-uploader${landing ? ' landing-upload-card' : ''}${file ? ' source-upload-card' : ''}`} aria-label={file ? 'Source audio' : 'Add audio'}>
-    <h2 className="upload-card-title">{file ? 'Source audio' : 'Add audio'}</h2>
+  return <section className={`audio-upload-card waveform-uploader${landing ? ' landing-upload-card' : ''}${file ? ' source-upload-card' : ' upload-choices'}`} aria-label={file ? 'Source audio' : 'Add audio'}>
+    {file && <h2 className="upload-card-title">Source audio</h2>}
     <div className={`audio-drop-area ${dragging ? 'drag-over' : ''} ${file ? 'has-file' : ''}`}
       onDragOver={event => {
         if (!event.dataTransfer.types.includes('Files')) return;
@@ -40,10 +40,7 @@ export function AudioUploadCard({ file, reading = false, landing = false, onBrow
             {waveHeights.map((height, index) => <rect key={index} x={index * 4.5 + 1} y={16 - height / 2} width={2} height={height} rx={1} fill="currentColor" />)}
           </svg>}
           {onRemove && <button type="button" className="icon-button remove-upload" aria-label="Remove selected audio" title="Remove selected audio" onClick={onRemove}><X size={17} /></button>}
-        </div> : <button type="button" className="drop-select-button" onClick={onBrowse} aria-label={label}>
-        <span className="upload-file-mark"><Upload size={22} aria-hidden="true" /></span>
-        <span className="upload-prompt"><span className="drop-caption">{dragging ? 'Release to open' : label}</span><small>Drag and drop an audio file</small></span>
-      </button>}
+        </div> : <FileUploadTile kind="file" dragging={dragging} onClick={onBrowse} />}
     </div>
     {file && <div className="source-file-actions">
       <button type="button" className="text-button" onClick={onBrowse} aria-label="Replace audio file"><Upload size={16} />Replace audio</button>

@@ -17,7 +17,7 @@
   --explain-bass: #e9c879;
   --explain-serif: "Instrument Serif", Georgia, serif;
   min-height: 100dvh;
-  background: radial-gradient(ellipse 75% 540px at 84% 50px, #1b2920, transparent 100%), var(--explain-bg);
+  background: var(--page-backdrop);
   color: var(--explain-ink);
 }
 
@@ -33,7 +33,7 @@
   --explain-vocal: #735496;
   --explain-drum: #9b4937;
   --explain-bass: #785c23;
-  background: radial-gradient(ellipse 75% 540px at 84% 50px, #e8efe3, transparent 100%), var(--explain-bg);
+  background: var(--page-backdrop);
 }
 
 .explain-page .explain-topbar {

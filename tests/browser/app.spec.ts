@@ -41,7 +41,7 @@ test('opens Karaoke BGM as the first studio tab and remains usable at every view
   await expect(tabs).toHaveCount(5);
   await expect(tabs.first()).toHaveAccessibleName('Karaoke BGM');
   await expect(tabs.first()).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByRole('button', { name: 'Paste YouTube link' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'YouTube link' })).toBeVisible();
   await expect(page.getByLabel('Choose audio file')).not.toHaveAttribute('multiple');
   await expect(page.getByText(/processing queue|export batch|choose batch output folder/i)).toHaveCount(0);
   for (const width of [390, 1440, 1920]) {
@@ -239,10 +239,10 @@ test('selects conservative CPU processing without downloading a model during the
   }); expect(plan).toMatchObject({ backend: 'wasm', lowMemory: true, maxDuration: 600 }); expect(modelRequests).toEqual([]);
 });
 
-test('shows a distinct demo on each tool page and returns to the hero', async ({ page }) => {
-  for (const [tool, label] of [['stems', 'Stem mixer demo'], ['vocals', 'Stem mixer demo'], ['tempo', 'BPM and key demo']]) {
+test('shows the walkthrough on each tool page and returns to the hero', async ({ page }) => {
+  for (const tool of ['stems', 'vocals', 'tempo']) {
     await page.goto('/#' + tool);
-    await expect(page.getByRole('region', { name: label })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Karaoke walkthrough' })).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
@@ -255,7 +255,7 @@ test('upload card selects and removes real files, while inertial scrolling respe
   await page.getByLabel('Choose audio file').setInputFiles(song());
   await expect(page.locator('.uploaded-audio')).toContainText('Studio song.wav');
   await page.getByRole('button', { name: 'Remove selected audio' }).click();
-  await expect(page.getByRole('button', { name: 'Browse files', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Upload file', exact: true })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 600 });
   await page.mouse.move(180, 400); await page.mouse.wheel(0, 500);
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(20);
@@ -288,17 +288,19 @@ test('opens and reloads the explainer, preserves studio audio, and supports mobi
   await expect(page).toHaveURL(/\/explain$/);
 });
 
-test('shares the studio features between the desktop sidebar and the mobile menu', async ({ page }) => {
+test('uses top navigation without a desktop sidebar and keeps the mobile menu', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#vocals');
   const sidebar = page.getByRole('complementary', { name: 'Studio sidebar' });
-  await expect(sidebar.getByRole('link', { name: 'Karaoke BGM' })).toHaveAttribute('aria-current', 'page');
-  await sidebar.getByRole('link', { name: 'Stem Splitter' }).click();
+  await expect(sidebar).toHaveCount(0);
+  const navigation = page.getByRole('navigation', { name: 'Audio tools' });
+  await expect(navigation.getByRole('button', { name: 'Karaoke BGM' })).toHaveAttribute('aria-current', 'page');
+  await navigation.getByRole('button', { name: 'Stem Splitter' }).click();
   await expect(page).toHaveURL(/#stems$/);
   await expect(page.getByRole('navigation', { name: 'Audio tools' }).getByRole('button', { name: 'Stem Splitter' })).toHaveAttribute('aria-current', 'page');
 
   await page.setViewportSize({ width: 320, height: 740 });
-  await expect(sidebar).toBeHidden();
+  await expect(sidebar).toHaveCount(0);
   const menu = page.getByRole('button', { name: 'Open menu' });
   await menu.click();
   const drawer = page.getByRole('dialog', { name: 'Workspace' });
@@ -311,6 +313,61 @@ test('shares the studio features between the desktop sidebar and the mobile menu
   await expect(drawer).toBeHidden();
   await expect(page.getByRole('region', { name: 'YouTube MP4 downloader' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('shows equal square source upload buttons on the landing page and in every audio tool', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const section of ['home', 'vocals', 'stems', 'tempo']) {
+    await page.goto(`/#${section}`);
+    const upload = page.getByRole('button', { name: 'Upload file', exact: true });
+    const youtube = page.getByRole('button', { name: 'YouTube link', exact: true });
+    for (const width of [320, 390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(upload).toBeVisible();
+      await expect(youtube).toBeVisible();
+      const a = (await upload.boundingBox())!;
+      const b = (await youtube.boundingBox())!;
+      expect(Math.abs(a.width - a.height)).toBeLessThan(1);
+      expect(Math.abs(b.width - b.height)).toBeLessThan(1);
+      expect(Math.abs(a.width - b.width)).toBeLessThan(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+    await youtube.click();
+    await expect(page.getByLabel('YouTube video link')).toBeVisible();
+    await youtube.click();
+    await expect(page.getByLabel('YouTube video link')).toHaveCount(0);
+  }
+});
+
+test('uses a shared green fade and responsive layouts across the studio', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  const workspace = page.locator('.workspace');
+  const gradient = await workspace.evaluate(element => getComputedStyle(element).backgroundImage);
+  expect(gradient).toContain('linear-gradient');
+  expect(gradient).toContain('rgb(53, 89, 64)');
+  for (const section of ['vocals', 'stems', 'tempo', 'yt-mp3', 'yt-mp4']) {
+    await page.goto(`/#${section}`);
+    await expect(workspace).toHaveCSS('background-image', gradient);
+    const primary = page.locator('.studio-track, .youtube-downloader');
+    const walkthrough = page.locator('.studio-walkthrough');
+    await expect(walkthrough).toBeVisible();
+    const desktopPrimary = (await primary.boundingBox())!;
+    const desktopWalkthrough = (await walkthrough.boundingBox())!;
+    expect(desktopWalkthrough.x).toBeGreaterThan(desktopPrimary.x + desktopPrimary.width - 1);
+    expect(Math.abs(desktopPrimary.y - desktopWalkthrough.y)).toBeLessThan(2);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mobilePrimary = (await primary.boundingBox())!;
+    const mobileWalkthrough = (await walkthrough.boundingBox())!;
+    expect(mobileWalkthrough.y).toBeGreaterThan(mobilePrimary.y + mobilePrimary.height - 1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
+  await page.getByRole('button', { name: 'Switch to light mode' }).click();
+  await expect(workspace).toHaveCSS('background-image', /rgb\(220, 233, 217\)/);
+  await page.getByRole('link', { name: 'How it works', exact: true }).click();
+  await expect(page.locator('.explain-page')).toHaveCSS('background-image', /rgb\(220, 233, 217\)/);
 });
 
 test('loads a link or picks a local audio file from the landing page', async ({ page }) => {
@@ -326,7 +383,7 @@ test('loads a link or picks a local audio file from the landing page', async ({ 
   await page.getByRole('button', { name: 'Import audio', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('temporarily unavailable');
   await expect(page.getByRole('link', { name: 'Connect helper' })).toHaveCount(0);
-  const picker = page.getByRole('button', { name: 'Upload audio', exact: true });
+  const picker = page.getByRole('button', { name: 'Upload file', exact: true });
   await picker.focus();
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), picker.press('Enter')]);
   await chooser.setFiles(song());
@@ -343,9 +400,9 @@ test('drops a local audio file from the landing page', async ({ page }) => {
     files.items.add(new File([Uint8Array.from(bytes)], name, { type }));
     return files;
   }, { name: fixture.name, bytes: Array.from(fixture.buffer), type: fixture.mimeType });
-  const target = page.getByRole('button', { name: 'Upload audio', exact: true });
+  const target = page.getByRole('button', { name: 'Upload file', exact: true });
   await target.dispatchEvent('dragover', { dataTransfer: transfer });
-  await expect(page.getByText('Release to open')).toBeVisible();
+  await expect(page.getByText('Drop it', { exact: true })).toBeVisible();
   await target.dispatchEvent('drop', { dataTransfer: transfer });
   await expect(page).toHaveURL(/#vocals$/);
   await expect(page.locator('.uploaded-audio')).toContainText(fixture.name);

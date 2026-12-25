@@ -42,17 +42,17 @@
 
   .hero-content {
     display: grid;
-    grid-template-columns: minmax(0, 1.65fr) minmax(290px, 1fr);
-    align-items: start;
-    gap: 16px clamp(28px, 5.6vw, 84px);
-    max-width: 1200px;
+    grid-template-columns: minmax(0, 1.12fr) minmax(290px, 1fr);
+    align-items: center;
+    gap: 24px clamp(24px, 3vw, 40px);
+    max-width: 1160px;
     margin-inline: auto;
     transform: translateY(calc(var(--scene-progress, 0) * var(--copy-drift)));
   }
 
   .hero-copy h1 {
     margin: 0;
-    font: 900 clamp(52px, 7.45vw, 108px)/.94 Satoshi, "Segoe UI", sans-serif;
+    font: 900 clamp(48px, 6.6vw, 96px)/.94 Satoshi, "Segoe UI", sans-serif;
     letter-spacing: -.07em;
   }
 
@@ -61,6 +61,7 @@
     margin-top: .10em;
     color: var(--hero-accent);
     font: italic 400 .81em/1 "Instrument Serif", Georgia, serif;
+    font-size: min(.81em, 82px);
     letter-spacing: -.033em;
   }
 
@@ -236,9 +237,10 @@
   @media (max-width: 800px) {
     .section-shell { --copy-drift: 4px; --player-drift: 14px; --groove-drift: 84px; --screen-scale: .02; }
     .hero { padding-block: clamp(30px, 8vw, 50px) 28px; }
-    .hero-content { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .hero-content { grid-template-columns: minmax(0, 1fr); gap: 24px; max-width: 620px; }
+    .hero-copy { text-align: center; }
     .hero-copy h1 { font-size: clamp(44px, 10.4vw, 78px); }
-    .hero-wave { height: 32px; }
+    .hero-wave { height: 32px; margin-inline: auto; }
     .laptop { --laptop-lift: 17px; --laptop-tilt: 16deg; margin-inline: 7px; }
     .walkthrough-toolbar { margin-bottom: 16px; }
   }

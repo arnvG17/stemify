@@ -8,7 +8,7 @@ import { Player, clock } from './Player';
 import { YouTubeImport } from './YouTubeImport';
 import { YouTubeDownload } from './YouTubeDownload';
 import { ExplainPage } from './ExplainPage';
-import { DemoScreen } from './DemoScreen';
+import { HeroWalkthrough } from './HeroWalkthrough';
 import { HeroUpload } from './HeroUpload';
 import HeroAndRecorder from '../sections/hero-and-recorder/App.jsx';
 import '../sections/hero-and-recorder/style.css';
@@ -21,9 +21,9 @@ import { downloadSource } from '../export/download';
 import demoPeaks from './stem-demo-peaks.json';
 
 const tools = {
-  vocals: { label: 'Karaoke BGM', icon: Mic2, title: 'Karaoke BGM', action: 'Remove vocals' },
-  stems: { label: 'Stem Splitter', icon: Split, title: 'Stem splitter', action: 'Create stems' },
-  tempo: { label: 'BPM & Key', icon: SlidersHorizontal, title: 'BPM & key changer', action: 'Play preview' },
+  vocals: { label: 'Karaoke BGM', icon: Mic2, title: 'Karaoke BGM', action: 'Remove vocals', description: 'Remove vocals and keep the instrumental backing track.' },
+  stems: { label: 'Stem Splitter', icon: Split, title: 'Stem splitter', action: 'Create stems', description: 'Separate vocals, drums, bass and other instruments.' },
+  tempo: { label: 'BPM & Key', icon: SlidersHorizontal, title: 'BPM & key changer', action: 'Play preview', description: 'Adjust tempo and pitch independently, right in your browser.' },
 };
 const notes = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 type Section = 'home' | Tool | 'yt-mp3' | 'yt-mp4';
@@ -195,7 +195,6 @@ export function App() {
       </div>
     </header>
     <div className={home ? 'landing-shell' : 'studio-shell'}>
-    {!home && <aside className="studio-sidebar" aria-label="Studio sidebar"><h2>Workspace</h2>{workspaceMenu}</aside>}
     <main className={`workspace${!home && !downloader ? ' studio-workspace' : ''}`}>
       <input ref={input} type="file" accept="audio/*,.wav,.mp3,.flac,.m4a,.ogg" aria-label="Choose audio file" className="file-input" tabIndex={-1} onChange={event => { files(Array.from(event.target.files ?? [])); event.target.value = ''; }} />
       {home ? <div className="hero-and-recorder-root">
@@ -209,11 +208,11 @@ export function App() {
         </HeroAndRecorder>
       </div> : <>
       <div className="page-heading">
-        <div><h1>{sections[section].title}<span>.</span></h1></div>
+        <div><h1>{sections[section].title}<span>.</span></h1>{!downloader && <p>{tools[section as Tool].description}</p>}</div>
         {file && !stagingSource && <button className="text-button" disabled={busy} onClick={() => input.current?.click()}><Upload size={16} />Change song</button>}
       </div>
-      {downloader ? <YouTubeDownload key={section} format={section === 'yt-mp3' ? 'mp3' : 'mp4'} /> : <>
-      <div className={`studio-session${tempo ? ' studio-session-tempo' : ''}`}>
+      {downloader ? <div className="downloader-session"><YouTubeDownload key={section} format={section === 'yt-mp3' ? 'mp3' : 'mp4'} /><HeroWalkthrough key={section + '-walkthrough'} className="studio-walkthrough" allowAutoPlay={!explaining} /></div> : <>
+      <div className={`studio-session${tempo ? ' studio-session-tempo' : ''}${!file ? ' studio-session-empty' : ''}`}>
       <div className="studio-track">
       {!file ? <AudioUploadCard onBrowse={() => input.current?.click()} onFiles={files}><YouTubeImport key={tool} tool={tool} onImport={addFile} /></AudioUploadCard> : <>
         {stagingSource ? <AudioUploadCard file={file} reading={readingAudio} sourceActions={originalAudio} onBrowse={() => input.current?.click()} onFiles={files} onRemove={() => guarded(engine.clear)}>
@@ -243,7 +242,7 @@ export function App() {
       {notice}
       </div>
       {!tempo && <DeviceCheck key={`device-${tool}`} plan={state.devicePlan} requested={settings.backend} busy={busy} onInspect={engine.inspectDevice} onBackend={backend => guarded(() => engine.setSettings({ backend }))} />}
-      {!file && <DemoScreen key={tool} tool={tool} />}
+      {!file && <HeroWalkthrough key={tool} className="studio-walkthrough" allowAutoPlay={!explaining} />}
       </div>
       <footer className="workspace-footer"><span><ShieldCheck size={14} />Processed on your device.</span>{file && <button disabled={busy} onClick={() => guarded(engine.clear)}><Trash2 size={13} />Clear audio</button>}</footer>
       </>}

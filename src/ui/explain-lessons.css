@@ -1,4 +1,4 @@
-.explain-course { background: var(--explain-bg); }
+.explain-course { background: var(--page-backdrop); }
 .explain-course .explain-topbar { max-width: none; border-bottom: 1px solid var(--explain-line); }
 .lesson-layout { display: grid; grid-template-columns: minmax(196px, 244px) minmax(0, 1fr); max-width: 1520px; margin-inline: auto; align-items: start; }
 .lesson-sidebar { position: sticky; top: 0; min-width: 0; padding: 35px 15px 28px 20px; border-right: 1px solid var(--explain-line); min-height: min(100dvh, 610px); align-self: start; }

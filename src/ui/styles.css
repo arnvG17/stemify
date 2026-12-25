@@ -106,6 +106,10 @@ strong,b{font-weight:600}
 .primary-button { font-weight: 800; }
 .youtube-toggle { background: var(--elevated); border-color: #484848; }
 
+:root {
+  --page-backdrop: linear-gradient(180deg, #355940 0, #293d30 112px, #1c251e 240px, #121212 420px);
+}
+
 .workspace {
   width: calc(100% - 24px);
   max-width: 1488px;
@@ -113,7 +117,7 @@ strong,b{font-weight:600}
   margin-bottom: 12px;
   padding-bottom: 20px;
   border-radius: 16px;
-  background: linear-gradient(180deg, #474747 0, #262626 250px, var(--bg) 460px);
+  background: var(--page-backdrop);
 }
 
 .page-heading { align-items: flex-end; padding: clamp(30px, 5.4vw, 88px) 0 clamp(24px, 3.4vw, 48px); }

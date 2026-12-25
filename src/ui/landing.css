@@ -1,6 +1,5 @@
 .hero-page .workspace {
   max-width: 1488px;
-  background: radial-gradient(ellipse 72% 510px at 80% 250px, #22372b, transparent 100%), #111612;
 }
 
 .hero-and-recorder-root {
@@ -15,7 +14,6 @@
   --walkthrough-control-ink: #17291e;
 }
 
-[data-theme="light"] .hero-page .workspace { background: radial-gradient(ellipse 66% 450px at 83% 190px, #e7eddf, transparent 100%); }
 [data-theme="light"] .hero-and-recorder-root {
   --hero-accent: var(--green);
   --landing-panel: #fffefa;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Pause, Play, Volume2, VolumeX } from './icons';
 import walkthrough from './motion/karaoke-walkthrough.mp4';
 import poster from './motion/karaoke-walkthrough.jpg';
@@ -11,12 +11,23 @@ const subscribeData = (changed: () => void) => {
   return () => current?.removeEventListener('change', changed);
 };
 
-export function HeroWalkthrough({ allowAutoPlay, onOpen, renderFrame }: {
+const motionPreference = '(prefers-reduced-motion: reduce)';
+const reducedMotionEnabled = () => window.matchMedia(motionPreference).matches;
+const subscribeMotion = (onChange: () => void) => {
+  const preference = window.matchMedia(motionPreference);
+  preference.addEventListener('change', onChange);
+  return () => preference.removeEventListener('change', onChange);
+};
+
+export function HeroWalkthrough({ allowAutoPlay, onOpen, renderFrame, className }: {
   allowAutoPlay: boolean;
-  onOpen: () => void;
-  renderFrame: (video: ReactNode) => ReactNode;
+  onOpen?: () => void;
+  renderFrame?: (video: ReactNode) => ReactNode;
+  className?: string;
 }) {
+  const titleId = useId();
   const saveData = useSyncExternalStore(subscribeData, conserveData, () => true);
+  const reducedMotion = useSyncExternalStore(subscribeMotion, reducedMotionEnabled, () => true);
   const video = useRef<HTMLVideoElement>(null);
   const intent = useRef<'play' | 'pause' | undefined>(undefined);
   const [playing, setPlaying] = useState(false);
@@ -41,7 +52,7 @@ export function HeroWalkthrough({ allowAutoPlay, onOpen, renderFrame }: {
     const player = video.current;
     if (!player) return;
     const sync = () => {
-      if (visibility === 0 || document.hidden || intent.current === 'pause' || ((!allowAutoPlay || saveData) && intent.current !== 'play')) {
+      if (visibility === 0 || document.hidden || intent.current === 'pause' || ((!allowAutoPlay || reducedMotion || saveData) && intent.current !== 'play')) {
         player.pause();
       } else if (intent.current === 'play' || visibility >= .4) {
         void player.play().catch(() => {});
@@ -50,14 +61,14 @@ export function HeroWalkthrough({ allowAutoPlay, onOpen, renderFrame }: {
     sync();
     document.addEventListener('visibilitychange', sync);
     return () => document.removeEventListener('visibilitychange', sync);
-  }, [allowAutoPlay, saveData, visibility]);
+  }, [allowAutoPlay, reducedMotion, saveData, visibility]);
 
   const toggle = () => {
     const player = video.current;
     if (!player) return;
     if (player.paused) {
       intent.current = 'play';
-      onOpen();
+      onOpen?.();
       setUnavailable(false);
       if (player.error) player.load();
       void player.play().catch((error: DOMException) => {
@@ -75,10 +86,16 @@ export function HeroWalkthrough({ allowAutoPlay, onOpen, renderFrame }: {
     setMuted(video.current.muted);
   };
 
+  const screen = <video
+    ref={video} src={walkthrough} poster={poster} playsInline loop muted={muted} preload="none"
+    aria-label="Stemify walkthrough from choosing a file to downloading the karaoke track"
+    onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onError={() => setUnavailable(true)}
+  />;
+
   return (
-    <section className="hero-walkthrough" aria-labelledby="walkthrough-title">
+    <section className={`hero-walkthrough${className ? ` ${className}` : ''}`} aria-labelledby={titleId}>
       <header className="walkthrough-toolbar">
-        <h2 id="walkthrough-title">Karaoke walkthrough</h2>
+        <h2 id={titleId}>Karaoke walkthrough</h2>
         <div className="walkthrough-controls">
           <button className="icon-button" type="button" aria-label={muted ? 'Unmute walkthrough' : 'Mute walkthrough'} onClick={toggleSound}>
             {muted ? <VolumeX size={19} /> : <Volume2 size={19} />}
@@ -88,13 +105,7 @@ export function HeroWalkthrough({ allowAutoPlay, onOpen, renderFrame }: {
           </button>
         </div>
       </header>
-      {renderFrame(
-        <video
-          ref={video} src={walkthrough} poster={poster} playsInline loop muted={muted} preload="none"
-          aria-label="Stemify walkthrough from choosing a file to downloading the karaoke track"
-          onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onError={() => setUnavailable(true)}
-        />,
-      )}
+      {renderFrame ? renderFrame(screen) : screen}
       {unavailable && <p className="walkthrough-status" role="status">The walkthrough couldn’t play. Press play to try again.</p>}
     </section>
   );

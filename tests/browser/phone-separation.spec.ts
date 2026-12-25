@@ -10,7 +10,7 @@ test('phones have automatic processing without the processor panel or routine te
     await expect(page.getByRole('region', { name: 'Device processing check' })).toHaveCount(0);
     await expect(page.getByLabel('Processing mode', { exact: true })).toHaveCount(0);
     await expect(page.getByText('Separation may exceed your device’s memory.', { exact: true })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Browse files', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Upload file', exact: true })).toBeVisible();
   }
   for (const width of [320, 390, 844]) {
     await page.setViewportSize({ width, height: width > 800 ? 390 : 844 });

@@ -27,6 +27,7 @@
   --soft-accent: #e7ecdf;
   --ink: #1c2019;
   --display-font: "Instrument Serif", Georgia, serif;
+  --page-backdrop: linear-gradient(180deg, #dce9d9 0, #e8eee4 112px, #f2f4ed 240px, #faf9f6 420px);
 }
 
 [data-theme="light"] select { color-scheme: light; }
@@ -55,7 +56,7 @@
   max-width: 1232px;
   margin-bottom: 0;
   border-radius: 0;
-  background: none;
+  background: var(--page-backdrop);
 }
 [data-theme="light"] .hero-page .workspace { max-width: 1424px; padding-bottom: 64px; }
 [data-theme="light"] .hero-page .page-heading {

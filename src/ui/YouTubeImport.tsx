@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { CaretDown, Download, Play, X, YoutubeLogo } from './icons';
+import { Download, Play, X } from './icons';
+import { FileUploadTile } from '../components/ui/file-upload';
 import { LoadingProgress, LoadingSpinner } from '../components/ui/media-loaders';
 import { importYoutubeAudio, normalizeYoutubeUrl } from '../import/youtube';
 import { downloadSource } from '../export/download';
@@ -50,11 +51,7 @@ export function YouTubeImport({ tool, onImport, disabled = false, compact = fals
   };
   const panelId = `youtube-panel-${tool}`;
   return <div className={`youtube-import ${compact ? 'compact-youtube' : ''}`}>
-    {collapsible && <button className="youtube-toggle" type="button" disabled={disabled || busy} aria-expanded={showForm} aria-controls={showForm ? panelId : undefined} onClick={() => expand(!showForm)}>
-      <span className="youtube-import-mark"><YoutubeLogo size={19} aria-hidden="true" /></span>
-      <span>{compact ? 'YouTube link' : 'Paste YouTube link'}</span>
-      <CaretDown className="youtube-import-caret" size={15} aria-hidden="true" />
-    </button>}
+    {collapsible && <FileUploadTile kind="youtube" disabled={disabled || busy} aria-expanded={showForm} aria-controls={showForm ? panelId : undefined} onClick={() => expand(!showForm)} />}
     {showForm && <div className="youtube-body" id={panelId}>
       <form className="youtube-import-form" onSubmit={event => { event.preventDefault(); void importVideo(); }}>
         <label htmlFor={`youtube-${tool}`}>YouTube video link</label>

@@ -20,7 +20,7 @@ async function importerFixture(page: Page, mode: 'success' | 'slow' | 'failed' =
     state.settled = true;
   });
   await page.goto(home ? '/#home' : '/#tempo');
-  await page.getByRole('button', { name: home ? 'YouTube link' : 'Paste YouTube link', exact: true }).click();
+  await page.getByRole('button', { name: 'YouTube link', exact: true }).click();
   await expect(page.getByRole('link', { name: /Connect helper/ })).toHaveCount(0);
   return state;
 }

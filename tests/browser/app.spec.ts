@@ -240,9 +240,9 @@ test('selects conservative CPU processing without downloading a model during the
 });
 
 test('shows the walkthrough on each tool page and returns to the hero', async ({ page }) => {
-  for (const tool of ['stems', 'vocals', 'tempo']) {
+  for (const [tool, name] of Object.entries({ stems: 'Stem splitter', vocals: 'Karaoke', tempo: 'BPM & key', 'yt-mp3': 'YouTube MP3', 'yt-mp4': 'YouTube MP4' })) {
     await page.goto('/#' + tool);
-    await expect(page.getByRole('region', { name: 'Karaoke walkthrough' })).toBeVisible();
+    await expect(page.getByRole('region', { name: name + ' walkthrough' })).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
@@ -355,8 +355,8 @@ test('uses a shared green fade and responsive layouts across the studio', async 
     await expect(walkthrough).toBeVisible();
     const desktopPrimary = (await primary.boundingBox())!;
     const desktopWalkthrough = (await walkthrough.boundingBox())!;
-    expect(desktopWalkthrough.x).toBeGreaterThan(desktopPrimary.x + desktopPrimary.width - 1);
-    expect(Math.abs(desktopPrimary.y - desktopWalkthrough.y)).toBeLessThan(2);
+    expect(Math.abs(desktopWalkthrough.x + desktopWalkthrough.width / 2 - 720)).toBeLessThan(25);
+    expect(desktopWalkthrough.y).toBeGreaterThan(desktopPrimary.y + desktopPrimary.height - 1);
     await page.setViewportSize({ width: 390, height: 844 });
     const mobilePrimary = (await primary.boundingBox())!;
     const mobileWalkthrough = (await walkthrough.boundingBox())!;
@@ -406,4 +406,39 @@ test('drops a local audio file from the landing page', async ({ page }) => {
   await target.dispatchEvent('drop', { dataTransfer: transfer });
   await expect(page).toHaveURL(/#vocals$/);
   await expect(page.locator('.uploaded-audio')).toContainText(fixture.name);
+});
+
+test('centers the original laptop walkthrough on every tool and opens its hinge when scrolled into view', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 720 });
+  const media = { vocals: ['Karaoke walkthrough','karaoke'], stems: ['Stem splitter walkthrough','stem'], tempo: ['BPM & key walkthrough','tempo'], 'yt-mp3': ['YouTube MP3 walkthrough','yt-mp3'], 'yt-mp4': ['YouTube MP4 walkthrough','yt-mp4'] };
+  const sources = new Set<string>();
+  for (const [route, [heading, prefix]] of Object.entries(media)) {
+    await page.goto(`/#${route}`);
+    const frame = page.locator('.studio-walkthrough .studio-laptop');
+    await expect(page.getByRole('region', { name: heading, exact: true })).toBeVisible();
+    await expect(frame.locator('.screen video')).toBeVisible();
+    await expect(frame.locator('video source[type="video/webm"]')).toHaveAttribute('src', new RegExp(`${prefix}-walkthrough.*\\.webm`));
+    await expect(frame.locator('video source[type="video/mp4"]')).toHaveAttribute('src', new RegExp(`${prefix}-walkthrough.*\\.mp4`));
+    await expect(frame.locator('video')).toHaveAttribute('poster', new RegExp(`${prefix}-walkthrough.*\\.jpg`));
+    sources.add((await frame.locator('video source[type="video/webm"]').getAttribute('src'))!);
+    await expect(frame.locator('.screen-notch')).toBeVisible();
+    await expect(frame.locator('.laptop-base')).toBeVisible();
+    await frame.scrollIntoViewIfNeeded();
+    await expect(frame).toHaveAttribute('data-open', 'true');
+    await expect.poll(() => frame.locator('.bezel').evaluate(el => new DOMMatrixReadOnly(getComputedStyle(el).transform).isIdentity)).toBe(true);
+    await expect.poll(() => frame.locator('video').evaluate(el => (el as HTMLVideoElement).currentTime)).toBeGreaterThan(1);
+    await expect.poll(() => frame.locator('video').evaluate(el => (el as HTMLVideoElement).currentSrc)).toMatch(/\.webm(?:\?|$)/);
+    expect(await frame.locator('video').evaluate(el => ({ muted: (el as HTMLVideoElement).muted, failed: Boolean((el as HTMLVideoElement).error) }))).toEqual({ muted: true, failed: false });
+    const bounds = (await frame.boundingBox())!;
+    expect(Math.abs(bounds.x + bounds.width / 2 - 720)).toBeLessThan(25);
+    expect(bounds.width).toBeGreaterThan(800);
+  }
+  expect(sources.size).toBe(5);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#vocals');
+  const frame = page.locator('.studio-walkthrough .studio-laptop');
+  await frame.scrollIntoViewIfNeeded();
+  await expect(frame.locator('.bezel')).toHaveCSS('transform', 'none');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

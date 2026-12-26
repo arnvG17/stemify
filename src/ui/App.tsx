@@ -8,7 +8,7 @@ import { Player, clock } from './Player';
 import { YouTubeImport } from './YouTubeImport';
 import { YouTubeDownload } from './YouTubeDownload';
 import { ExplainPage } from './ExplainPage';
-import { HeroWalkthrough } from './HeroWalkthrough';
+import { StudioWalkthrough } from './HeroWalkthrough';
 import { HeroUpload } from './HeroUpload';
 import HeroAndRecorder from '../sections/hero-and-recorder/App.jsx';
 import '../sections/hero-and-recorder/style.css';
@@ -211,7 +211,7 @@ export function App() {
         <div><h1>{sections[section].title}<span>.</span></h1>{!downloader && <p>{tools[section as Tool].description}</p>}</div>
         {file && !stagingSource && <button className="text-button" disabled={busy} onClick={() => input.current?.click()}><Upload size={16} />Change song</button>}
       </div>
-      {downloader ? <div className="downloader-session"><YouTubeDownload key={section} format={section === 'yt-mp3' ? 'mp3' : 'mp4'} /><HeroWalkthrough key={section + '-walkthrough'} className="studio-walkthrough" allowAutoPlay={!explaining} /></div> : <>
+      {downloader ? <div className="downloader-session"><YouTubeDownload key={section} format={section === 'yt-mp3' ? 'mp3' : 'mp4'} /><StudioWalkthrough key={section + '-walkthrough'} tool={section} allowAutoPlay={!explaining} /></div> : <>
       <div className={`studio-session${tempo ? ' studio-session-tempo' : ''}${!file ? ' studio-session-empty' : ''}`}>
       <div className="studio-track">
       {!file ? <AudioUploadCard onBrowse={() => input.current?.click()} onFiles={files}><YouTubeImport key={tool} tool={tool} onImport={addFile} /></AudioUploadCard> : <>
@@ -241,8 +241,8 @@ export function App() {
       </>}
       {notice}
       </div>
+      {!file && <StudioWalkthrough key={tool} tool={tool} allowAutoPlay={!explaining} />}
       {!tempo && <DeviceCheck key={`device-${tool}`} plan={state.devicePlan} requested={settings.backend} busy={busy} onInspect={engine.inspectDevice} onBackend={backend => guarded(() => engine.setSettings({ backend }))} />}
-      {!file && <HeroWalkthrough key={tool} className="studio-walkthrough" allowAutoPlay={!explaining} />}
       </div>
       <footer className="workspace-footer"><span><ShieldCheck size={14} />Processed on your device.</span>{file && <button disabled={busy} onClick={() => guarded(engine.clear)}><Trash2 size={13} />Clear audio</button>}</footer>
       </>}

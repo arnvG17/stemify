@@ -1,4 +1,4 @@
-@scope (.hero-and-recorder-root) {
+@scope (.hero-and-recorder-root, .studio-walkthrough) {
   :scope {
     isolation: isolate;
     min-width: 0;

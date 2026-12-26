@@ -76,7 +76,6 @@ export default function HeroAndRecorder({ children }) {
       <div className="demo">
         <HeroWalkthrough
           allowAutoPlay={hasScrolled && !reducedMotion}
-          onOpen={() => openScreen(1)}
           renderFrame={renderFrame}
         />
       </div>

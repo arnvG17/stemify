@@ -13,7 +13,7 @@ test('opens Karaoke BGM as the first studio tab and remains usable at every view
   const video = walkthrough.locator('video');
   const bezel = walkthrough.locator('.bezel');
   await expect(video).toHaveAttribute('loop', '');
-  await expect(walkthrough.getByRole('button', { name: 'Play walkthrough' })).toBeVisible();
+  await expect(walkthrough.getByRole('button')).toHaveCount(0);
   expect(await video.evaluate(element => (element as HTMLVideoElement).currentTime)).toBe(0);
   expect(await bezel.evaluate(element => new DOMMatrixReadOnly(getComputedStyle(element).transform).isIdentity)).toBe(false);
   await expect(page.locator('html')).toHaveClass(/\blenis\b/);
@@ -31,10 +31,10 @@ test('opens Karaoke BGM as the first studio tab and remains usable at every view
   expect(offsets.player).toBeGreaterThan(offsets.copy);
   expect(offsets.grooves).toBeGreaterThan(offsets.player);
   await expect.poll(() => video.evaluate(element => (element as HTMLVideoElement).muted)).toBe(true);
-  await walkthrough.getByRole('button', { name: 'Unmute walkthrough' }).click();
-  await expect.poll(() => video.evaluate(element => (element as HTMLVideoElement).muted)).toBe(false);
-  await walkthrough.getByRole('button', { name: 'Pause walkthrough' }).click();
-  await expect.poll(() => video.evaluate(element => (element as HTMLVideoElement).paused)).toBe(true);
+  expect(await video.evaluate(element => (element as HTMLVideoElement).controls)).toBe(false);
+  // Seek close to the end and verify the video recurs without interaction.
+  await video.evaluate(element => { const player = element as HTMLVideoElement; player.currentTime = player.duration - .2; });
+  await expect.poll(() => video.evaluate(element => (element as HTMLVideoElement).currentTime)).toBeLessThan(3);
   await page.getByRole('button', { name: 'Open Studio', exact: true }).click();
   await expect(page).toHaveURL(/#vocals$/);
   await expect(page.getByRole('heading', { name: 'Karaoke BGM.' })).toBeVisible();
@@ -85,7 +85,7 @@ test('light mode has its own landing layout and preserves files through theme ch
   await expect(heading).toBeVisible();
   await expect(heading.locator('em')).toHaveCSS('font-family', /Instrument Serif/);
   const walkthrough = page.getByRole('region', { name: 'Karaoke walkthrough' });
-  await expect(walkthrough.getByRole('button', { name: 'Play walkthrough' })).toBeVisible();
+  await expect(walkthrough.getByRole('button')).toHaveCount(0);
   await expect(walkthrough.locator('video')).toHaveAttribute('poster', /karaoke-walkthrough.*\.jpg/);
   await expect(page.getByLabel('YouTube video link')).toHaveCount(0);
   await page.getByRole('button', { name: 'YouTube link', exact: true }).click();
@@ -95,8 +95,7 @@ test('light mode has its own landing layout and preserves files through theme ch
   const video = walkthrough.locator('video');
   await video.scrollIntoViewIfNeeded();
   expect(await video.evaluate(element => (element as HTMLVideoElement).currentTime)).toBe(0);
-  await walkthrough.getByRole('button', { name: 'Play walkthrough' }).click();
-  await expect.poll(() => video.evaluate(element => (element as HTMLVideoElement).currentTime)).toBeGreaterThan(0);
+  expect(await video.evaluate(element => (element as HTMLVideoElement).paused)).toBe(true);
   for (const width of [320, 390, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -419,6 +418,8 @@ test('centers the original laptop walkthrough on every tool and opens its hinge 
     const frame = page.locator('.studio-walkthrough .studio-laptop');
     await expect(page.getByRole('region', { name: heading, exact: true })).toBeVisible();
     await expect(frame.locator('.screen video')).toBeVisible();
+    await expect(page.getByRole('region', { name: heading, exact: true }).getByRole('button')).toHaveCount(0);
+    expect(await frame.locator('video').evaluate(el => { const player = el as HTMLVideoElement; return player.loop && player.muted && !player.controls; })).toBe(true);
     await expect(frame.locator('video source[type="video/webm"]')).toHaveAttribute('src', new RegExp(`${prefix}-walkthrough.*\\.webm`));
     await expect(frame.locator('video source[type="video/mp4"]')).toHaveAttribute('src', new RegExp(`${prefix}-walkthrough.*\\.mp4`));
     await expect(frame.locator('video')).toHaveAttribute('poster', new RegExp(`${prefix}-walkthrough.*\\.jpg`));

@@ -27,18 +27,17 @@ test('uses native phone scrolling and accessible URL controls in portrait and la
   expect(errors).toEqual([]);
 });
 
-test('saves mobile data until the walkthrough is explicitly played', async ({ page }) => {
+test('shows a static walkthrough poster while mobile data saver is enabled', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: Object.assign(new EventTarget(), { saveData: true, effectiveType: '4g' }) }));
-  const requests: string[] = []; page.on('request', request => { if (request.resourceType() === 'media' && request.url().includes('karaoke-walkthrough') && request.url().includes('.mp4')) requests.push(request.url()); });
+  const requests: string[] = []; page.on('request', request => { if (request.resourceType() === 'media' && request.url().includes('karaoke-walkthrough') && /\.(mp4|webm)(?:\?|$)/.test(request.url())) requests.push(request.url()); });
   await page.goto('/');
   const video = page.getByRole('region', { name: 'Karaoke walkthrough' }).locator('video');
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect.poll(() => page.locator('.laptop').evaluate(el => (el as HTMLElement).style.getPropertyValue('--reveal'))).toBe('1');
   expect(await video.evaluate(el => (el as HTMLVideoElement).paused)).toBe(true);
   expect(requests).toEqual([]);
-  await page.getByRole('button', { name: 'Play walkthrough', exact: true }).click();
-  await expect.poll(() => video.evaluate(el => (el as HTMLVideoElement).currentTime)).toBeGreaterThan(0);
-  expect(requests.length).toBeGreaterThan(0);
+  await expect(page.getByRole('region', { name: 'Karaoke walkthrough' }).getByRole('button')).toHaveCount(0);
+  expect(await video.evaluate(el => (el as HTMLVideoElement).currentTime)).toBe(0);
 });
 
 test('plays and seeks phone stems with compact waveforms and no paused polling', async ({ page }) => {

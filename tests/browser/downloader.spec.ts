@@ -3,6 +3,37 @@ import { readFile } from 'node:fs/promises';
 import { parseBuffer } from 'music-metadata';
 import { VIDEO_SOURCE, videoLookupFixture } from './video-fixture';
 
+for (const kind of ['audio/mp4', 'video/mp4'] as const) {
+  test(`downloads and converts ${kind} to MP3 in one click without Samplecut or artwork`, async ({ page }) => {
+    const audio = kind === 'audio/mp4';
+    const source = audio ? { mediaUrl: 'https://video.example.googlevideo.com/videoplayback?mime=audio%2Fmp4&itag=140', title: 'Local demo' } : VIDEO_SOURCE;
+    const bytes = await readFile(`tests/fixtures/${audio ? 'video-audio.m4a' : 'video.mp4'}`);
+    let providerCalls = 0, transferCalls = 0;
+    await page.route('https://prexzyapis.com/download/ytdlv8?*', route => {
+      providerCalls++;
+      expect(route.request().headers().authorization).toBeUndefined();
+      return route.fulfill({ json: { status: true, data: { title: source.title, downloads: [{ type: audio ? 'audio' : 'video', url: source.mediaUrl }] } }, headers: { 'Access-Control-Allow-Origin': '*' } });
+    });
+    await page.route('**/api/youtube/import', route => {
+      transferCalls++;
+      expect(route.request().postDataJSON()).toEqual({ url: 'https://www.youtube.com/watch?v=jNQXAC9IVRw', ...source });
+      return route.fulfill({ body: bytes, headers: { 'Content-Type': kind, 'X-Audio-Title': 'Local%20demo', 'X-Audio-Bytes': String(bytes.length) } });
+    });
+    await page.route('**/api/youtube/thumbnail?*', route => route.fulfill({ status: 404 }));
+    await page.goto('/#yt-mp3');
+    await page.getByLabel('YouTube video link').fill('https://youtu.be/jNQXAC9IVRw');
+    const saving = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download MP3', exact: true }).click();
+    const download = await saving;
+    expect(download.suggestedFilename()).toBe('Local demo.mp3');
+    const metadata = await parseBuffer(await readFile((await download.path())!), 'audio/mpeg');
+    expect(metadata.format.codec).toContain('MPEG');
+    expect(metadata.format.duration).toBeGreaterThan(0);
+    await expect(page.getByRole('status')).toContainText('download has started');
+    expect(providerCalls).toBe(1); expect(transferCalls).toBe(1);
+  });
+}
+
 test('both downloader tabs have their own routes and fit phone and desktop layouts in both themes', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await page.goto('/#home');
@@ -35,13 +66,13 @@ for (const format of ['mp3', 'mp4'] as const) {
     if (format === 'mp3' && process.env.STEMIFY_TEST_PREVIEW === '1') {
       await page.route(/\/assets\/[^/]*Parser[^/]*\.js/, route => route.abort());
     }
-    if (format === 'mp4') await videoLookupFixture(page);
+    await videoLookupFixture(page);
     const thumbnail = await readFile('tests/fixtures/thumbnail.jpg');
     await page.route('**/api/youtube/thumbnail?*', route => route.fulfill({ body: thumbnail, contentType: 'image/jpeg' }));
     let calls = 0;
     await page.route(`**/api/youtube/${format === 'mp3' ? 'import' : 'video'}`, async route => {
       calls++;
-      expect(route.request().postDataJSON()).toEqual({ url: 'https://www.youtube.com/watch?v=jNQXAC9IVRw', ...(format === 'mp4' ? VIDEO_SOURCE : {}) });
+      expect(route.request().postDataJSON()).toEqual({ url: 'https://www.youtube.com/watch?v=jNQXAC9IVRw', ...VIDEO_SOURCE });
       await route.fulfill({ body: bytes, headers: { 'Content-Type': format === 'mp3' ? 'audio/mpeg' : 'video/mp4', 'X-Audio-Title': 'Test%20download', 'X-Audio-Duration': '1', 'X-Audio-Bytes': String(bytes.length) } });
     });
     await page.goto(`/#yt-${format}`);

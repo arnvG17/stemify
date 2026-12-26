@@ -31,18 +31,19 @@ export function YouTubeDownload({ format }: { format: 'mp3' | 'mp4' }) {
       const retrieve = audio ? importYoutubeAudio : importYoutubeVideo;
       let source = cache.current?.url === video ? cache.current.file : await retrieve(video, cancellation.signal,
         value => { if (mounted.current && !cancellation.signal.aborted) setProgress(value); },
-        () => { if (mounted.current && !cancellation.signal.aborted) setStatus(`Downloading ${format.toUpperCase()}…`); },
-        () => { if (mounted.current && !cancellation.signal.aborted) setStatus('Checking video and audio…'); });
+        () => { if (mounted.current && !cancellation.signal.aborted) setStatus(audio ? 'Downloading audio.' : 'Downloading MP4.'); },
+        () => { if (mounted.current && !cancellation.signal.aborted) setStatus(audio ? 'Converting to MP3 on your device.' : 'Checking video and audio.'); });
       if (!mounted.current || cancellation.signal.aborted) return;
-      const covered = cache.current?.url === video && cache.current.covered;
+      let covered = cache.current?.url === video && cache.current.covered;
       cache.current = { url: video, file: source, covered };
       if (audio && !covered) {
         setStatus('Adding the video thumbnail as cover art…');
-        source = await addYoutubeCover(source, video, cancellation.signal);
+        try { source = await addYoutubeCover(source, video, cancellation.signal); covered = true; }
+        catch { cancellation.signal.throwIfAborted(); /* Artwork must not block a complete MP3. */ }
       }
       if (!mounted.current || cancellation.signal.aborted) return;
-      cache.current = { url: video, file: source, covered: audio }; setFile(source);
-      downloadSource(source); setStatus('Your file is ready. The download has started.');
+      cache.current = { url: video, file: source, covered }; setFile(source);
+      downloadSource(source); setStatus(audio && !covered ? 'Your MP3 is ready without cover art. The download has started.' : 'Your file is ready. The download has started.');
     } catch (error) {
       if (mounted.current && !cancellation.signal.aborted) { setError((error as Error).message); setStatus(''); }
     } finally {
@@ -58,11 +59,11 @@ export function YouTubeDownload({ format }: { format: 'mp3' | 'mp4' }) {
         {busy && <button type="button" className="icon-button" aria-label="Cancel download" onClick={() => { controller.current?.abort(); setStatus('Download cancelled.'); setProgress(undefined); }}><X size={18} /></button>}
       </div>
     </form>
-    {thumbnail && !missingThumbnail && <figure className="downloader-thumbnail"><img src={thumbnail} alt="YouTube video thumbnail" width="480" height="360" onError={() => setMissingThumbnail(true)} /><figcaption><strong>{file?.name.replace(/\.mp3$/i, '') || 'Your YouTube audio'}</strong><span>{file ? 'This thumbnail is embedded in your MP3 as cover art.' : 'This thumbnail will be saved as the MP3’s cover art.'}</span></figcaption></figure>}
+    {thumbnail && !missingThumbnail && <figure className="downloader-thumbnail"><img src={thumbnail} alt="YouTube video thumbnail" width="480" height="360" onError={() => setMissingThumbnail(true)} /><figcaption><strong>{file?.name.replace(/\.mp3$/i, '') || 'Your YouTube audio'}</strong><span>{file ? cache.current?.covered ? 'This thumbnail is embedded in your MP3 as cover art.' : 'Cover art could not be added.' : 'This thumbnail will be saved as the MP3’s cover art.'}</span></figcaption></figure>}
     {busy && <progress aria-label="Download progress" max={1} value={progress} />}
     {status && <p className="downloader-status" role="status">{status}</p>}
     {error && <p className="youtube-error" role="alert">{error}</p>}
     {file && <div className="downloader-result"><div><strong>{file.name}</strong><span>{(file.size / 1024 / 1024).toFixed(1)} MB · {format.toUpperCase()}</span></div><button className="secondary-button" onClick={() => downloadSource(file)}><Download size={16} />Save again</button></div>}
-    <p className="downloader-note">{audio ? <>Public videos up to 10 minutes. Audio provided by <a href="https://samplecut.app/developers" target="_blank" rel="noopener noreferrer">Samplecut</a>.</> : <>Public videos up to 10 minutes and 300 MB. MP4 with video and audio at the available quality. Retrieval by <a href="https://docs.prexzyapis.com/" target="_blank" rel="noopener noreferrer">Prexzy APIs</a>.</>}</p>
+    <p className="downloader-note">{audio ? `MP3 conversion uses your device. No account or API key needed.` : `MP4 with video and audio at the available quality.`} Download videos you have permission to save, up to 10 minutes and 300 MB.</p>
   </section>;
 }

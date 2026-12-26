@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { separationFixture, song } from './fixtures';
+import { videoLookupFixture } from './video-fixture';
 
 test('opens Karaoke BGM as the first studio tab and remains usable at every viewport', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
@@ -371,6 +372,7 @@ test('uses a shared green fade and responsive layouts across the studio', async 
 });
 
 test('loads a link or picks a local audio file from the landing page', async ({ page }) => {
+  await videoLookupFixture(page);
   await page.route('**/api/youtube/import', route => route.fulfill({ status: 503, json: { error: 'YouTube import is temporarily unavailable.' } }));
   await page.goto('/#home');
   await expect(page.getByRole('navigation', { name: 'Landing navigation' })).toBeVisible();

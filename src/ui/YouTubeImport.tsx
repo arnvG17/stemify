@@ -30,20 +30,21 @@ export function YouTubeImport({ tool, onImport, disabled = false, compact = fals
     let video: string;
     try { video = normalizeYoutubeUrl(url); } catch (error) { setError((error as Error).message); return; }
     const cancellation = new AbortController(); controller.current = cancellation;
-    setAction(nextAction); setBusy(true); setError(''); setStatus(cached.current?.url === video ? 'Opening your audio…' : 'Fetching audio with Samplecut…'); setProgress(undefined);
+    setAction(nextAction); setBusy(true); setError(''); setStatus(cached.current?.url === video ? 'Opening your audio…' : 'Finding available audio…'); setProgress(undefined);
     try {
-      let file = cached.current?.url === video ? cached.current.file : await importYoutubeAudio(video, cancellation.signal, value => { if (mounted.current && !cancellation.signal.aborted) setProgress(value); }, () => { if (mounted.current && !cancellation.signal.aborted) setStatus('Downloading audio…'); });
+      let file = cached.current?.url === video ? cached.current.file : await importYoutubeAudio(video, cancellation.signal, value => { if (mounted.current && !cancellation.signal.aborted) setProgress(value); }, () => { if (mounted.current && !cancellation.signal.aborted) setStatus('Downloading audio.'); }, () => { if (mounted.current && !cancellation.signal.aborted) setStatus('Converting to MP3 on your device.'); });
       if (cancellation.signal.aborted || !mounted.current) return;
-      const covered = cached.current?.url === video && cached.current.covered;
+      let covered = cached.current?.url === video && cached.current.covered;
       cached.current = { url: video, file, covered };
       if (nextAction === 'download') {
         if (!covered) {
           setStatus('Adding the video thumbnail as cover art…');
-          file = await addYoutubeCover(file, video, cancellation.signal);
+          try { file = await addYoutubeCover(file, video, cancellation.signal); covered = true; }
+          catch { cancellation.signal.throwIfAborted(); /* Keep the completed audio when artwork is unavailable. */ }
         }
         if (cancellation.signal.aborted || !mounted.current) return;
-        cached.current = { url: video, file, covered: true };
-        downloadSource(file); setStatus(`Downloaded ${file.name} with cover art. You can also import it into a tool.`);
+        cached.current = { url: video, file, covered };
+        downloadSource(file); setStatus(`Downloaded ${file.name}${covered ? ' with cover art' : ''}. You can also import it into a tool.`);
       }
       else { onImport(file); if (mounted.current) { setStatus(`Imported ${file.name}`); setUrl(''); } }
     } catch (error) { if (mounted.current && !cancellation.signal.aborted) { setError((error as Error).message); setStatus(''); } }
@@ -66,7 +67,7 @@ export function YouTubeImport({ tool, onImport, disabled = false, compact = fals
       {busy && <LoadingProgress className="youtube-progress" label={action === 'download' ? 'Download progress' : 'YouTube import progress'} value={progress} />}
       {status && <p className="youtube-status" role="status">{status}</p>}
       {error && <p className="youtube-error" role="alert">{error}</p>}
-      <p className="micro-copy">Public videos up to 10 minutes. Links are sent to <a href="https://samplecut.app/developers" target="_blank" rel="noopener noreferrer">Samplecut</a>.</p>
+      <p className="micro-copy">No account or API key. Use videos you have permission to save, up to 10 minutes.</p>
     </div>}
   </div>;
 }

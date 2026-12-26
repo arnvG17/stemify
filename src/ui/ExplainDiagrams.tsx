@@ -238,12 +238,13 @@ export function OverlapDiagram() {
 type RouteStep = Step & { from: number; to: number; label: string; kind: 'request' | 'media' | 'local' };
 
 const audioRoute: RouteStep[] = [
-  { from: 0, to: 1, label: 'Public YouTube link', kind: 'request', title: 'Send the link to Stemify', description: 'The browser sends the normalized public video URL to the Stemify YouTube import endpoint.' },
-  { from: 1, to: 2, label: 'Request an MP3', kind: 'request', title: 'Ask Samplecut for audio', description: 'The Cloudflare Worker sends the link and MP3 format request to Samplecut, which handles audio retrieval and conversion.' },
-  { from: 2, to: 3, label: 'Retrieve source audio', kind: 'request', title: 'Extract audio from the source', description: 'Samplecut retrieves the YouTube audio and creates an MP3. Provider availability and limits can affect this step.' },
-  { from: 2, to: 1, label: 'MP3 stream', kind: 'media', title: 'Check the provider response', description: 'The Worker checks the audio type, duration and file size, then forwards the MP3 bytes as a stream.' },
-  { from: 1, to: 0, label: 'Stream audio to browser', kind: 'media', title: 'Receive the complete audio file', description: 'The browser accumulates the streamed bytes and checks the transfer length. The downloaded file is now available to the studio.' },
-  { from: 0, to: 0, label: 'Save / import', kind: 'local', title: 'Save the MP3 or import it', description: 'For an MP3 download, the browser adds the YouTube thumbnail as cover art. Importing sends the audio to the local studio instead.' },
+  { from: 0, to: 1, label: 'Public YouTube link', kind: 'request', title: 'Look up the audio', description: 'The browser requests available media links through the keyless Prexzy API.' },
+  { from: 1, to: 0, label: 'Available audio links', kind: 'request', title: 'Choose a compatible source', description: 'Stemify prefers an audio-only stream when available, otherwise a complete MP4 containing audio.' },
+  { from: 0, to: 2, label: 'Selected media address', kind: 'request', title: 'Request audio through Stemify', description: 'The Worker validates the media address, format, and size limits.' },
+  { from: 2, to: 3, label: 'Retrieve source audio', kind: 'request', title: 'Retrieve permitted media', description: 'The Worker retrieves the original media bytes from the validated YouTube CDN address.' },
+  { from: 3, to: 2, label: 'Source media bytes', kind: 'media', title: 'Receive the media', description: 'The Worker checks response type and stream limits without converting the media.' },
+  { from: 2, to: 0, label: 'Stream to browser', kind: 'media', title: 'Receive the complete audio source', description: 'The browser checks the transfer length, decodes the audio and verifies its duration.' },
+  { from: 0, to: 0, label: 'Convert & save', kind: 'local', title: 'Encode the MP3 locally', description: 'The browser encodes the audio in a local worker, adds cover art when available, and saves or imports the MP3.' },
 ];
 
 const videoRoute: RouteStep[] = [
@@ -261,7 +262,7 @@ export function YouTubePipeline() {
   const audio = format === 'mp3';
   const route = audio ? audioRoute : videoRoute;
   const flow = useWalkthrough(route.length);
-  const lanes = audio ? ['Browser', 'Stemify Worker', 'Samplecut', 'YouTube source'] : ['Browser', 'Prexzy APIs', 'Stemify Worker', 'YouTube CDN'];
+  const lanes = ['Browser', 'Prexzy APIs', 'Stemify Worker', 'YouTube CDN'];
   return <section className="diagram-panel youtube-diagram" aria-label="Interactive YouTube download diagram">
     <header className="diagram-header"><div><h3>Follow the request</h3><p>Two formats, two different routes.</p></div><Choice label="Download format" value={format} options={[{ value: 'mp3', label: 'MP3' }, { value: 'mp4', label: 'MP4' }]} onChange={value => { setFormat(value); flow.select(0); }} /></header>
     <WalkthroughControls flow={flow} steps={route} />

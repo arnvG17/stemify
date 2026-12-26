@@ -1,11 +1,26 @@
 import { resolveYoutubeVideo, validateYoutubeVideo } from './youtube-video';
+import { decode } from '../core/decode';
+import { exportAudio } from '../export/download';
 export { normalizeYoutubeUrl } from '../../helper/youtube-url.mjs';
 export const YOUTUBE_API = '/api/youtube/import';
 const MAX_BYTES = 300 * 1024 * 1024;
 const unavailable = 'YouTube import is temporarily unavailable. Try again shortly, or upload an audio file.';
 
-export async function importYoutubeAudio(url: string, signal: AbortSignal, progress: (fraction: number | undefined) => void, downloading: () => void): Promise<File> {
-  return retrieveYoutubeFile(url, 'mp3', signal, progress, downloading);
+export async function importYoutubeAudio(url: string, signal: AbortSignal, progress: (fraction: number | undefined) => void, downloading: () => void, converting?: () => void): Promise<File> {
+  const source = await resolveYoutubeVideo(url, signal, true);
+  const file = await retrieveYoutubeFile(url, 'mp3', signal, progress, downloading, source);
+  signal.throwIfAborted();
+  if (file.type === 'audio/mpeg') return file;
+  converting?.(); progress(undefined);
+  const decoded = await decode(file, true);
+  signal.throwIfAborted();
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  await exportAudio({ id: 'youtube-audio', name: file.name, sampleRate: decoded.sampleRate, duration: decoded.duration,
+    tracks: [{ name: 'Audio', channels: decoded.channels, peaks: new Float32Array() }],
+    metrics: { elapsedMs: 0, inferenceMs: 0, loadMs: 0, engine: 'local MP3 encoder', segments: 1 } }, [1], 'mp3',
+    { writable: new WritableStream({ write: chunk => { chunks.push(chunk as Uint8Array<ArrayBuffer>); }, abort: () => { chunks.length = 0; } }), finish() {} }, signal, progress);
+  signal.throwIfAborted();
+  return new File(chunks, file.name.replace(/\.(?:m4a|webm|mp4)$/i, '') + '.mp3', { type: 'audio/mpeg' });
 }
 
 export async function importYoutubeVideo(url: string, signal: AbortSignal, progress: (fraction: number | undefined) => void, downloading: () => void, checking?: () => void): Promise<File> {
@@ -18,10 +33,11 @@ export async function importYoutubeVideo(url: string, signal: AbortSignal, progr
 }
 
 async function retrieveYoutubeFile(url: string, format: 'mp3' | 'mp4', signal: AbortSignal, progress: (fraction: number | undefined) => void, downloading: () => void, source?: { mediaUrl: string; title: string }): Promise<File> {
-  const audio = format === 'mp3', type = audio ? 'audio/mpeg' : 'video/mp4';
+  const audio = format === 'mp3';
   const failure = audio ? unavailable : 'YouTube video download is temporarily unavailable. Try again shortly.';
   const customDomain = typeof location !== 'undefined' && ['stemify.arnv.in', 'stemify-audio.pages.dev'].includes(location.hostname);
-  const endpoint = audio ? YOUTUBE_API : customDomain ? 'https://stemify.kriv.workers.dev/api/youtube/video' : '/api/youtube/video';
+  const path = audio ? YOUTUBE_API : '/api/youtube/video';
+  const endpoint = customDomain ? 'https://stemify.kriv.workers.dev' + path : path;
   let response: Response;
   try {
     response = await fetch(endpoint, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url, ...source }), signal: AbortSignal.any([signal, AbortSignal.timeout(240_000)]) });
@@ -33,15 +49,18 @@ async function retrieveYoutubeFile(url: string, format: 'mp3' | 'mp4', signal: A
     let message = failure;
     if (response.headers.get('Content-Type')?.includes('application/json')) {
       const body = await response.json().catch(() => ({}));
-      if (typeof body.error === 'string') message = body.error;
+      if (typeof body.error === 'string' && response.status !== 401 && response.status !== 403) message = body.error;
     } else await response.body?.cancel();
     const retry = Number(response.headers.get('Retry-After'));
     if (Number.isFinite(retry) && retry > 0) message += ` Try again in ${Math.ceil(retry)} seconds.`;
     throw new Error(message);
   }
-  if (!response.body || !response.headers.get('Content-Type')?.startsWith(type)) { await response.body?.cancel(); throw new Error(failure); }
-  const duration = Number(response.headers.get('X-Audio-Duration'));
-  if (audio && (!Number.isFinite(duration) || duration <= 0 || duration > 600.1)) { await response.body.cancel(); throw new Error('Choose a finished public video up to 10 minutes.'); }
+  const type = response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() || '';
+  const types = audio ? ['audio/mpeg', 'audio/mp4', 'audio/webm', 'video/mp4'] : ['video/mp4'];
+  if (!response.body || !types.includes(type)) { await response.body?.cancel(); throw new Error(failure); }
+  const durationHeader = response.headers.get('X-Audio-Duration');
+  const duration = durationHeader === null ? undefined : Number(durationHeader);
+  if (duration !== undefined && (!Number.isFinite(duration) || duration <= 0 || duration > 600.1) || type === 'audio/mpeg' && duration === undefined) { await response.body.cancel(); throw new Error('Choose a finished public video up to 10 minutes.'); }
   const sizeHeader = response.headers.get('X-Audio-Bytes') ?? response.headers.get('Content-Length');
   const total = sizeHeader === null ? undefined : Number(sizeHeader);
   if (total !== undefined && (!Number.isSafeInteger(total) || total <= 0 || total > MAX_BYTES)) { await response.body.cancel(); throw new Error(`The ${format.toUpperCase()} exceeds the supported file size.`); }
@@ -66,5 +85,6 @@ async function retrieveYoutubeFile(url: string, format: 'mp3' | 'mp4', signal: A
   let title = audio ? 'YouTube audio' : 'YouTube video';
   try { title = decodeURIComponent(response.headers.get('X-Audio-Title') || '') || title; } catch { /* Keep the fallback if a provider sends a malformed title. */ }
   const name = title.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').slice(0, 160).trim() || 'YouTube download';
-  return new File([blob], `${name}.${format}`, { type });
+  const extension = type === 'audio/mp4' ? 'm4a' : type === 'audio/webm' ? 'webm' : type === 'video/mp4' ? 'mp4' : 'mp3';
+  return new File([blob], `${name}.${extension}`, { type });
 }

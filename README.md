@@ -105,7 +105,7 @@ Use the provided HTTP servers rather than opening `index.html` through `file://`
 | Synchronized listening | Browser audio engine | Web Audio sources and gain nodes |
 | Final mix and WAV/MP3 encoding | Export Web Worker, CPU/WASM | Float32 WAV writer, LAME through wasm-media-encoders |
 | Website and runtime delivery | Cloudflare | Workers Static Assets |
-| YouTube retrieval | Hosted Samplecut API, reached through the existing Worker | Public no-key API |
+| YouTube retrieval | Keyless media lookup via Prexzy and validated Worker streaming | Public API |
 
 A **browser Web Worker** is a background thread in the visitor’s browser. A **Cloudflare Worker** is the hosting service. They are different: Cloudflare does not execute the separation model or receive your selected recording.
 
@@ -285,7 +285,7 @@ Start with a short clip when checking a device. Faster GPU hardware does not eli
 | Model weights | Origin-private file storage (OPFS), or Cache API fallback |
 | Website/runtime assets | Normal browser HTTP caching |
 | YouTube request | Current page; cancelled on leaving the tool |
-| YouTube temporary download | Managed by Samplecut; its anonymous download links expire after about an hour |
+| YouTube temporary download | Temporary provider media links; the app does not retain the audio |
 
 Caching the weights does not make this a guaranteed offline app: application/runtime assets must also be available, and there is no service-worker offline installation.
 
@@ -293,37 +293,37 @@ Model caching is best effort: private browsing, quota restrictions, browser clea
 
 **Clear audio** and **Clear model cache** do different jobs. Clearing audio removes the current session’s recording/result references; clearing the cache removes reusable model files. Immediate physical-memory erasure is not guaranteed by JavaScript.
 
-Cancelling terminates active browser-worker work. Session generations and settings revisions prevent late messages from replacing newer audio. Closing the tab stops browser processing. Samplecut may finish or cache a retrieval after the browser disconnects; its service controls that storage. There is no persistent audio library in Stemify.
+Cancelling terminates active browser-worker work. Session generations and settings revisions prevent late messages from replacing newer audio. Closing the tab stops browser processing. The lookup service may retain or cache retrieval according to its own policy. There is no persistent audio library in Stemify.
 
 ### What crosses the network?
 
 Ordinary file processing fetches application assets, runtime files, and model weights. The selected recording is not sent to Cloudflare or the model host. The model host receives the model-file request, not your song.
 
-YouTube import sends the selected public link through the site's Worker to Samplecut. The provider retrieves and converts that video, and the Worker streams its MP3 to the browser. Local-file uploads and processed stems are never sent to the provider.
+YouTube import looks up the selected link through Prexzy, sends a validated media address to the Worker, and encodes MP3 in the browser. Local uploads and processed stems are not sent to the provider.
 
 ## 7. YouTube import
 
 The fourth and fifth studio tabs are **YT → MP3** (`#yt-mp3`) and **YT → MP4** (`#yt-mp4`). Both also have home-page shortcuts. These sections save the source without loading an audio tool or a separation model; Save again reuses the retrieved file. Leaving the section cancels its pending request.
 
-Every Download MP3 button previews the video thumbnail and embeds that same JPEG in the downloaded track as ID3v2.3 front-cover artwork. Cover writing uses the video title from the download filename and does not parse existing track metadata or re-encode the audio. Thumbnail requests use the site's same-origin proxy to YouTube's image CDN. Format parsers needed for processing and MP4 validation are bundled together and loaded at startup, avoiding missing lazy parser files after deployment.
+Every Download MP3 button embeds the video thumbnail as front-cover artwork when it is available. Artwork failure does not block the completed MP3. The import/processing and MP4 metadata parsers are bundled at startup.
 
-MP3 uses the existing Samplecut route described below. MP4 looks up the public link through [Prexzy APIs](https://docs.prexzyapis.com/) directly from the browser, with credentials omitted. It passes the selected progressive MP4 address to `POST /api/youtube/video`, which streams the H.264 video and AAC audio together through the site. Only complete video-with-audio formats are accepted. The Worker restricts media requests to HTTPS YouTube CDN addresses, validates redirects and bounds streaming to 300 MiB. Before saving, the browser verifies that both tracks and a duration up to ten minutes are present. The source is saved without re-encoding. Provider failures remain retryable through the form.
+Both downloaders use [Prexzy APIs](https://docs.prexzyapis.com/) from the browser with credentials omitted. MP3 prefers an available audio-only source and otherwise accepts a progressive MP4 with audio. The Worker validates HTTPS YouTube CDN media addresses, redirects and transfer limits; MP3 encoding happens locally. MP4 is saved without re-encoding after validating both tracks.
 
 Paste a public video link and choose **Load Link** on the hero or **Import audio** in a tool. No helper installation, pairing, API key or YouTube developer account is required.
 
 Choose **Download MP3** to save the retrieved YouTube audio without starting processing. The form reuses that retrieved file if you subsequently import the same link. Once a song is loaded, **Download original audio** saves the source file unchanged, including after processing; it does not call the provider again.
 
 ```text
-YouTube link → existing Worker → Samplecut audio API → MP3 → browser audio tools
+YouTube link → keyless lookup → validated Worker stream → local MP3 encoder → save/import
 ```
 
-The Worker calls [Samplecut's documented public API](https://samplecut.app/developers), which handles retrieval and conversion. It streams the MP3 through the site's own origin because the provider restricts browser CORS. No Docker, Containers, downloader processes or separate backend are deployed.
+The Worker only proxies supported media from validated YouTube CDN addresses. The browser verifies duration and encodes MP3 using the existing WebAssembly worker. No account, API key, Docker container or separate conversion backend is required.
 
 The app accepts finished public videos up to ten minutes and audio up to 300 MiB. It validates the provider's duration before streaming and enforces the size limit while transferring. The browser also checks the recording before processing. Source retrieval can take a few minutes. Cancelling aborts the site's request and ignores late results; the provider may retain its own cached audio according to its service policy.
 
-Samplecut's anonymous allowance is **10 calls per 10 minutes per IP**, with best-effort availability and no SLA. Calls from the Worker use its outbound IP, so multiple visitors may share the allowance. Explicit retryable errors are retried at most twice when Retry-After is five seconds or less; longer waits and non-retryable errors are shown immediately. No paid API key is configured. See the [provider limits](https://samplecut.app/guides/free-audio-api#limits).
+The public lookup service has best-effort availability. Provider rate limits and unavailable or restricted videos are respected; no account credentials are collected.
 
-Only the selected public link goes to Samplecut. Local-file uploads, processed stems and mixer settings stay in the browser. The interface identifies the provider before import. MP3 conversion cannot improve source quality.
+Only the selected link goes to the lookup service. Local files and mixer settings stay in the browser. Use videos you have permission to save. MP3 conversion cannot improve source quality.
 
 ### Develop and deploy
 

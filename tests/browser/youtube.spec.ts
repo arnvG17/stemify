@@ -1,8 +1,10 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { parseBuffer } from 'music-metadata';
+import { videoLookupFixture } from './video-fixture';
 
 async function importerFixture(page: Page, mode: 'success' | 'slow' | 'failed' = 'success', home = false) {
+  await videoLookupFixture(page);
   const audio = await readFile('tests/fixtures/tone.mp3');
   const thumbnail = await readFile('tests/fixtures/thumbnail.jpg');
   await page.route('**/api/youtube/thumbnail?*', route => route.fulfill({ body: thumbnail, contentType: 'image/jpeg' }));

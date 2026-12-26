@@ -12,7 +12,7 @@ export async function validateYoutubeVideo(file: File): Promise<void> {
   if (format.duration > 600.5) throw new Error('This video is longer than 10 minutes. Choose a shorter video.');
 }
 
-export async function resolveYoutubeVideo(url: string, signal: AbortSignal): Promise<{ mediaUrl: string; title: string }> {
+export async function resolveYoutubeVideo(url: string, signal: AbortSignal, audio = false): Promise<{ mediaUrl: string; title: string }> {
   const endpoint = new URL('https://prexzyapis.com/download/ytdlv8'); endpoint.searchParams.set('url', url);
   let response: Response;
   try { response = await fetch(endpoint, { credentials: 'omit', mode: 'cors', cache: 'no-store', signal: AbortSignal.any([signal, AbortSignal.timeout(120_000)]) }); }
@@ -28,12 +28,18 @@ export async function resolveYoutubeVideo(url: string, signal: AbortSignal): Pro
     throw new Error(response.status === 429 && Number.isFinite(retry) && retry > 0 ? 'The video service is busy. Try again in ' + Math.ceil(Math.min(retry, 3600)) + ' seconds.' : 'The video provider could not retrieve this video. Try again shortly, or choose a different public video.');
   }
   const downloads = Array.isArray(body.data?.downloads) ? body.data.downloads : [];
-  for (const item of downloads) {
-    if (item?.type !== 'video' || typeof item.url !== 'string') continue;
+  // Prefer audio-only streams when the lookup advertises them. Otherwise use a
+  // progressive MP4 containing audio; never use a video-only adaptive stream.
+  const candidates = audio ? [...downloads.filter(item => item?.type === 'audio'), ...downloads.filter(item => item?.type === 'video')] : downloads.filter(item => item?.type === 'video');
+  for (const item of candidates) {
+    if (typeof item.url !== 'string') continue;
     try {
       const target = new URL(item.url);
-      if (target.protocol === 'https:' && !target.username && !target.password && (!target.port || target.port === '443') && target.hostname.endsWith('.googlevideo.com') && target.searchParams.get('mime') === 'video/mp4' && ['18', '22'].includes(target.searchParams.get('itag') || '')) return { mediaUrl: target.href, title: typeof body.data?.title === 'string' ? body.data.title.slice(0, 400) : 'YouTube video' };
+      const mime = target.searchParams.get('mime'), itag = target.searchParams.get('itag') || '';
+      const compatible = item.type === 'video' && mime === 'video/mp4' && ['18', '22'].includes(itag)
+        || audio && item.type === 'audio' && (mime === 'audio/mp4' && ['139', '140', '141'].includes(itag) || mime === 'audio/webm' && ['249', '250', '251'].includes(itag));
+      if (target.protocol === 'https:' && !target.username && !target.password && (!target.port || target.port === '443') && target.hostname.endsWith('.googlevideo.com') && target.pathname === '/videoplayback' && compatible) return { mediaUrl: target.href, title: typeof body.data?.title === 'string' ? body.data.title.slice(0, 400) : 'YouTube video' };
     } catch { /* Ignore malformed provider addresses. */ }
   }
-  throw new Error('This video is not available as an MP4 with audio. Choose a different public video.');
+  throw new Error(audio ? 'This video does not offer a compatible audio stream. Choose a different video.' : 'This video is not available as an MP4 with audio. Choose a different public video.');
 }

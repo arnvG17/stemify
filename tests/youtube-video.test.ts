@@ -23,3 +23,12 @@ it('does not hand an unapproved or silent media address to the Worker', async ()
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ status: true, data: { downloads: [{ type: 'video', url: 'https://untrusted.example/private' }] } })));
   await expect(resolveYoutubeVideo('https://www.youtube.com/watch?v=jNQXAC9IVRw', new AbortController().signal)).rejects.toThrow('MP4 with audio');
 });
+it('prefers an eligible audio-only stream, then uses a complete MP4 when there is no audio-only stream', async () => {
+  const video = 'https://video.googlevideo.com/videoplayback?mime=video%2Fmp4&itag=18';
+  const audio = 'https://video.googlevideo.com/videoplayback?mime=audio%2Fwebm&itag=251';
+  const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ status: true, data: { downloads: [{ type: 'video', url: video }, { type: 'audio', url: audio }] } })).mockResolvedValueOnce(Response.json({ status: true, data: { downloads: [{ type: 'video', url: video }] } }));
+  vi.stubGlobal('fetch', fetcher);
+  const signal = new AbortController().signal;
+  expect((await resolveYoutubeVideo('https://www.youtube.com/watch?v=jNQXAC9IVRw', signal, true)).mediaUrl).toBe(audio);
+  expect((await resolveYoutubeVideo('https://www.youtube.com/watch?v=jNQXAC9IVRw', signal, true)).mediaUrl).toBe(video);
+});

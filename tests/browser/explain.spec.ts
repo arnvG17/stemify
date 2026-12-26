@@ -60,8 +60,8 @@ test('learns the first principles and explores Stemify diagrams without network 
   await expect(page.getByRole('button', { name: 'Window C' })).toHaveAttribute('aria-pressed', 'true');
 
   const youtube = page.getByRole('region', { name: 'Interactive YouTube download diagram' });
-  await youtube.getByRole('button', { name: /Request an MP3/ }).click();
-  await expect(youtube.getByRole('heading', { name: 'Ask Samplecut for audio' })).toBeVisible();
+  await youtube.getByRole('button', { name: /Available audio links/ }).click();
+  await expect(youtube.getByRole('heading', { name: 'Choose a compatible source' })).toBeVisible();
   await youtube.getByRole('button', { name: 'MP4', exact: true }).click();
   await expect(youtube.getByRole('heading', { name: 'Look up the video' })).toBeVisible();
   await youtube.getByRole('button', { name: /Available media links/ }).click();

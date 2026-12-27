@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { request as httpRequest } from 'node:http';
 import { mkdtemp, mkdir, writeFile, stat, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { normalizeYoutubeUrl } from '../helper/youtube-url.mjs';
 import { ImportJobs, validateMetadata } from '../helper/jobs.mjs';
 import { startHelper } from '../helper/server.mjs';
@@ -25,15 +25,16 @@ describe('local helper API and cleanup', () => {
   beforeEach(async () => {
     bin = await mkdtemp(join(tmpdir(), 'audio-lab-helper-test-bin-'));
     await mkdir(join(bin, 'bin'));
-    for (const name of ['yt-dlp.exe', 'ffmpeg.exe', 'ffprobe.exe']) await writeFile(join(bin, 'bin', name), 'fixture');
-    const tools = { ytdlp: join(bin, 'bin', 'yt-dlp.exe'), ffprobe: join(bin, 'bin', 'ffprobe.exe'), ffmpegDirectory: join(bin, 'bin') };
+    const executable = name => process.platform === 'win32' ? name + '.exe' : name;
+    for (const name of ['yt-dlp', 'ffmpeg', 'ffprobe']) await writeFile(join(bin, 'bin', executable(name)), 'fixture');
+    const tools = { ytdlp: join(bin, 'bin', executable('yt-dlp')), ffprobe: join(bin, 'bin', executable('ffprobe')), ffmpegDirectory: join(bin, 'bin') };
     jobs = await ImportJobs.create(tools, { spawnProcess: (executable, args, options) => spawn(process.execPath, [fixture, executable === tools.ffprobe ? 'probe' : 'download', ...args], options), timeoutMs: 5000 });
     helper = await startHelper({ port: 0, origins: [origin, secondOrigin], token, tools, jobs });
   });
   afterEach(async () => {
     await helper?.close();
     // This directory is the exact task-owned mkdtemp return value.
-    if (bin && resolve(bin).startsWith(resolve(tmpdir()) + '\\audio-lab-helper-test-bin-')) await rm(bin, { recursive: true, force: true });
+    if (bin && resolve(bin).startsWith(resolve(tmpdir()) + sep + 'audio-lab-helper-test-bin-')) await rm(bin, { recursive: true, force: true });
   });
   it('requires both a paired key and an explicitly allowed origin', async () => {
     expect((await request('/health', { headers: { Authorization: '' } })).status).toBe(401);

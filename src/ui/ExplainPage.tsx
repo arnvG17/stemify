@@ -128,7 +128,7 @@ function SeparationSection() {
       </ol>
       <p className="lesson-reference"><a href="https://arxiv.org/abs/2211.08553" target="_blank" rel="noopener noreferrer">HTDemucs research paper <ArrowUpRight size={14} aria-hidden="true" /></a></p>
     </div>
-    <div className="lesson-prose"><p>The Vocal Remover uses Kim Vocal 2, a model focused on estimating the voice from a stereo spectrogram. It runs at 44.1 kHz with the same weights and processing window on phone and desktop. The diagram below shows the four-stem HTDemucs model.</p></div>
+    <div className="lesson-prose"><p>Vocal Remover uses Kim Vocal 2 at 44.1 kHz on desktop. Phones use Open-Unmix by default and keep tracks at 22.05 kHz to reduce memory use. The diagram below shows the four-stem HTDemucs model.</p></div>
     <SeparationPipeline />
     <div className="lesson-prose"><h3>Why split a long song into short windows?</h3><p>Processing all the samples at once would require much more memory. Stemify sends about 7.8 seconds to HTDemucs at a time. It overlaps the windows so two neighbouring predictions can be blended at their shared boundary, reducing abrupt changes when the full tracks are stitched together.</p></div>
     <OverlapDiagram />

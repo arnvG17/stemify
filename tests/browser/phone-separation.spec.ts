@@ -20,7 +20,7 @@ test('phones have automatic processing without the processor panel or routine te
 
 test('separation has an accessible waveform loader with real progress, a timer and cancellation', async ({ page }) => {
   await page.addInitScript(() => { Object.defineProperty(navigator, 'deviceMemory', { value: 4 }); Object.defineProperty(navigator, 'gpu', { value: undefined }); });
-  await page.route(/\/(?:src\/workers\/(?:processing|vocals)\.worker\.ts|assets\/(?:processing|vocals)\.worker-[^/]+\.js)(?:\?.*)?$/, route => route.fulfill({ contentType: 'text/javascript', headers: { 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cross-Origin-Opener-Policy': 'same-origin' }, body: `
+  await page.route(/\/(?:src\/workers\/(?:mobile-vocals)\.worker\.ts|assets\/(?:mobile-vocals)\.worker-[^/]+\.js)(?:\?.*)?$/, route => route.fulfill({ contentType: 'text/javascript', headers: { 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cross-Origin-Opener-Policy': 'same-origin' }, body: `
     self.onmessage = ({ data }) => {
       self.postMessage({ type: 'progress', id: data.id, stage: 'processing', progress: .25, detail: 'CPU WASM SHA-256 diagnostic text should stay out of the loader', etaSeconds: 90 });
     };
@@ -42,4 +42,24 @@ test('separation has an accessible waveform loader with real progress, a timer a
   await expect(loader).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Remove vocals', exact: true })).toBeEnabled();
   await expect(page.locator('.uploaded-audio')).toContainText('Studio song.wav');
+});
+
+test('mobile MP3 needs only the same-origin endpoint, even with external lookup blocked', async ({ page }) => {
+  const external: string[] = [];
+  await page.route('https://prexzyapis.com/**', route => { external.push(route.request().url()); return route.abort(); });
+  await page.route('**/api/youtube/thumbnail?*', route => route.fulfill({ status: 404 }));
+  await page.route('**/api/youtube/import', route => {
+    expect(new URL(route.request().url()).origin).toBe(new URL(page.url()).origin);
+    expect(route.request().postDataJSON()).toEqual({ url: 'https://www.youtube.com/watch?v=jNQXAC9IVRw' });
+    return route.fulfill({ path: 'tests/fixtures/video.mp4', contentType: 'video/mp4' });
+  });
+  await page.goto('/#yt-mp3');
+  await page.getByLabel('YouTube video link').fill('https://youtu.be/jNQXAC9IVRw');
+  const saving = page.waitForEvent('download', { timeout: 20000 });
+  await page.getByRole('button', { name: 'Download MP3', exact: true }).click();
+  const file = await saving;
+  expect(file.suggestedFilename()).toMatch(/\.mp3$/);
+  const { parseFile } = await import('music-metadata');
+  expect((await parseFile((await file.path())!)).format.duration).toBeGreaterThan(0);
+  expect(external).toEqual([]);
 });

@@ -4,7 +4,7 @@
 
 [Open Stemify](https://stemify.kriv.workers.dev) · [Stem Splitter](https://stemify.kriv.workers.dev/#stems) · [Vocal Remover](https://stemify.kriv.workers.dev/#vocals) · [BPM & Key](https://stemify.kriv.workers.dev/#tempo)
 
-Stemify is a React + TypeScript audio studio that runs its audio-processing pipeline in the browser. It separates four stems with HTDemucs and isolates vocals with Kim Vocal 2, lets you balance the resulting stems, and changes tempo and pitch independently.
+Stemify is a React + TypeScript audio studio that runs its audio-processing pipeline in the browser. It separates four stems with HTDemucs and isolates vocals with Kim Vocal 2 on desktop or Open-Unmix by default on mobile, lets you balance the resulting stems, and changes tempo and pitch independently.
 
 The website serves the application and runtime files. **Your computer supplies the CPU, GPU, and memory that process your recording.** There is no hosted audio-processing API, account system, or paid inference service.
 
@@ -144,7 +144,7 @@ The first run includes model download, runtime initialization, and GPU setup. It
 
 ### Current model and processing profile
 
-Each tool uses the same full-resolution model on phones and desktops.
+The table shows the desktop models. Stem Splitter also uses HTDemucs on phones. Mobile vocal removal uses a single CPU thread and 22.05 kHz audio. Automatic uses Open-Unmix. Cleaner split and Stronger change the vocal mask. MDX23C is a slower alternative.
 
 | Setting | Stem Splitter | Vocal Remover |
 | --- | --- | --- |
@@ -159,7 +159,7 @@ Each tool uses the same full-resolution model on phones and desktops.
 | Precision | Float32 | Float32 |
 | Profile ID | `htdemucs-webgpu-25-v1` | `kim-vocal2-44k-128-v1` |
 
-The vocal model uses a 128-frame spectrogram window on both device types. After verifying the original model, the loader adjusts its two declared time dimensions; weights and graph operations remain intact. This reduces working memory compared with the original 256-frame window. Phones never switch to a lower-rate vocal model. CPU vocal separation uses a dedicated WASM worker with up to two threads when browser isolation and hardware allow it; WebGPU uses the same weights and window.
+The desktop vocal model uses a 128-frame spectrogram window. After verifying the original model, the loader adjusts its two declared time dimensions; weights and graph operations remain intact. This reduces working memory compared with the original 256-frame window. Desktop CPU vocal separation uses a dedicated WASM worker with up to two threads when browser isolation and hardware allow it; WebGPU uses the same weights and window.
 
 The exact hash and manifest live in [the model registry](src/models/registry.ts). Model provenance and dependency terms are recorded in [third-party notices](THIRD_PARTY_NOTICES.md).
 
@@ -171,7 +171,7 @@ The worker reads the model outputs, reconstructs the frequency-domain contributi
 
 The stems retain their shared timeline and stereo alignment. They are not individually peak-normalized, so their relative levels remain useful for mixing.
 
-**Vocal Remover uses Kim Vocal 2.** It prepares a stereo spectrogram, predicts the vocal spectrum, and reconstructs overlapping windows. It then computes:
+**Desktop Vocal Remover uses Kim Vocal 2.** It prepares a stereo spectrogram, predicts the vocal spectrum, and reconstructs overlapping windows. It then computes:
 
 ```text
 instrumental = original decoded mixture − aligned estimated vocals
@@ -183,7 +183,7 @@ This does not guarantee perfect isolation. Bleed and artifacts depend on the rec
 
 **Automatic mode prefers a suitable WebGPU adapter and can use CPU/WASM.** The desktop device panel shows the chosen engine and recording limit. Phones select the engine automatically and hide processor settings. A GPU initialization or inference error may trigger one CPU retry in a fresh worker. Download, integrity and invalid-audio errors do not trigger that retry. Explicit GPU mode reports its failure without switching engines.
 
-Both engines use the same pinned full-precision model, 44.1 kHz stereo and 25% overlap. All eligible devices accept recordings up to **10 minutes and 300 MiB**, with a 1 GiB result-PCM limit. Phones, unknown memory reports, fewer than four logical cores, or a memory report below 8 GiB use **Careful mode** with reduced memory retention; they no longer receive separate 30/60-second or 64 MiB result caps. A memory report of 2 GiB or less blocks the four-stem model; the smaller vocal model allows reported 2 GiB devices and blocks reports of 1 GiB or less. These checks are not measurements of free memory or a guarantee that a long recording fits a particular phone.
+Desktop GPU and CPU inference use the same pinned model, 44.1 kHz stereo and 25% overlap. All eligible devices accept recordings up to **10 minutes and 300 MiB**, with a 1 GiB result-PCM limit. Phones, unknown memory reports, fewer than four logical cores, or a memory report below 8 GiB use **Careful mode** with reduced memory retention; they no longer receive separate 30/60-second or 64 MiB result caps. A memory report of 2 GiB or less blocks the four-stem model; the smaller vocal model allows reported 2 GiB devices and blocks reports of 1 GiB or less. These checks are not measurements of free memory or a guarantee that a long recording fits a particular phone.
 
 Careful mode disables the CPU allocation arena and memory-pattern retention. Spectrum reconstruction uses views of one stem at a time instead of copying all four. The separation worker is terminated before playback buffers are created, releasing its WASM heap and GPU resources.
 
@@ -307,7 +307,7 @@ The fourth and fifth studio tabs are **YT → MP3** (`#yt-mp3`) and **YT → MP4
 
 Every Download MP3 button embeds the video thumbnail as front-cover artwork when it is available. Artwork failure does not block the completed MP3. The import/processing and MP4 metadata parsers are bundled at startup.
 
-Both downloaders use [Prexzy APIs](https://docs.prexzyapis.com/) from the browser with credentials omitted. MP3 prefers an available audio-only source and otherwise accepts a progressive MP4 with audio. The Worker validates HTTPS YouTube CDN media addresses, redirects and transfer limits; MP3 encoding happens locally. MP4 is saved without re-encoding after validating both tracks.
+Mobile MP3 requests use the same-origin Worker to look up streams through [Prexzy APIs](https://docs.prexzyapis.com/). Desktop MP3 and all MP4 requests look up streams from the browser with credentials omitted. MP3 prefers an available audio-only source and otherwise accepts a progressive MP4 with audio. The Worker validates HTTPS YouTube CDN media addresses, redirects and transfer limits; MP3 encoding happens locally. MP4 is saved without re-encoding after validating both tracks.
 
 Paste a public video link and choose **Load Link** on the hero or **Import audio** in a tool. No helper installation, pairing, API key or YouTube developer account is required.
 

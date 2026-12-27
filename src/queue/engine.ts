@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, MAX_FILE_BYTES, MAX_RESULT_BYTES, type Analysis, type AudioResult, type ExportFormat, type MixState, type Operation, type Settings, type Stage, type Tool, type WorkerCommand, type WorkerEvent } from '../core/types';
+import { DEFAULT_SETTINGS, MAX_FILE_BYTES, MAX_RESULT_BYTES, type VocalModel, type Analysis, type AudioResult, type ExportFormat, type MixState, type Operation, type Settings, type Stage, type Tool, type WorkerCommand, type WorkerEvent } from '../core/types';
 import { analysisExcerpt, decode } from '../core/decode';
 import { settingsForTool } from '../core/settings';
 import { clearDownloadUrls, exportAudio, exportName, prepareDownload, type DownloadTarget } from '../export/download';
@@ -8,7 +8,7 @@ import { GpuInferenceError, MemoryPressureError, isMemoryPressure } from '../inf
 import { withDeadline } from '../core/deadline';
 
 interface Snapshot {
-  file?: File; tool: Tool; settings: Settings; analysis?: Analysis; result?: AudioResult;
+  vocalModel: VocalModel; file?: File; tool: Tool; settings: Settings; analysis?: Analysis; result?: AudioResult;
   revision: number; heardRevision: number | null; mix: MixState; dirty: boolean;
   operation: Operation | null; stage?: Stage; etaSeconds?: number; progress: number; detail: string; error: string;
   devicePlan?: DevicePlan;
@@ -19,7 +19,7 @@ export const validTempo = (settings: Settings) => settings.bpmDetected && Number
 
 /** Owns exactly one source and one processed result. No background song queue. */
 export class ProcessingEngine {
-  private snapshot: Snapshot = { tool: 'stems', settings: settingsForTool('stems'), revision: 0, heardRevision: null, mix: emptyMix(), dirty: false, operation: null, progress: 0, detail: '', error: '' };
+  private snapshot: Snapshot = { vocalModel: 'auto', tool: 'stems', settings: settingsForTool('stems'), revision: 0, heardRevision: null, mix: emptyMix(), dirty: false, operation: null, progress: 0, detail: '', error: '' };
   private listeners = new Set<() => void>();
   private decoded?: Awaited<ReturnType<typeof decode>>;
   private worker?: Worker;
@@ -39,9 +39,13 @@ export class ProcessingEngine {
   private emit(change: Partial<Snapshot>) { this.snapshot = { ...this.snapshot, ...change }; this.listeners.forEach(listener => listener()); }
   setNotice = (error: string) => this.emit({ error });
   inspectDevice = async () => {
-    this.capabilities = await inspectDevice();
-    const plan = planDevice(this.capabilities, this.capabilities.mobile ? 'auto' : this.snapshot.settings.backend, this.recovering, this.snapshot.tool);
-    this.emit({ devicePlan: plan });
+    const { tool, vocalModel } = this.snapshot;
+    const capabilities = await inspectDevice(tool, vocalModel);
+    const plan = planDevice(capabilities, capabilities.mobile ? 'auto' : this.snapshot.settings.backend, this.recovering, tool, vocalModel);
+    if (this.snapshot.tool === tool && this.snapshot.vocalModel === vocalModel) {
+      this.capabilities = capabilities;
+      this.emit({ devicePlan: plan });
+    }
     return plan;
   };
   private check(token: number) { if (token !== this.generation) throw aborted(); }
@@ -61,7 +65,7 @@ export class ProcessingEngine {
       if (memoryPressure) this.recovering = true;
       markRun(memoryPressure); this.release();
       this.emit({ operation: null, progress: 0,
-        ...(memoryPressure && this.capabilities ? { devicePlan: planDevice(this.capabilities, this.capabilities.mobile ? 'auto' : this.snapshot.settings.backend, true, this.snapshot.tool) } : {}),
+        ...(memoryPressure && this.capabilities ? { devicePlan: planDevice(this.capabilities, this.capabilities.mobile ? 'auto' : this.snapshot.settings.backend, true, this.snapshot.tool, this.snapshot.vocalModel) } : {}),
         error: memoryPressure ? 'This device ran out of memory. Try a clip of 15 seconds or less; waiting longer cannot fix a memory limit.' : error instanceof Error ? error.message : String(error) });
     }
   }
@@ -78,14 +82,21 @@ export class ProcessingEngine {
   async setTool(tool: Tool) {
     if (tool === this.snapshot.tool) return;
     this.stop(); this.decoded = undefined; clearDownloadUrls();
-    this.emit({ tool, settings: settingsForTool(tool, this.snapshot.settings), result: undefined, mix: emptyMix(), dirty: false, revision: this.snapshot.revision + 1, heardRevision: null, operation: null, error: '', detail: '' });
+    this.capabilities = undefined;
+    this.emit({ tool, devicePlan: undefined, settings: settingsForTool(tool, this.snapshot.settings), result: undefined, mix: emptyMix(), dirty: false, revision: this.snapshot.revision + 1, heardRevision: null, operation: null, error: '', detail: '' });
     if (tool === 'tempo' && this.snapshot.file) await this.prepareTempo();
   }
+  setVocalModel = (vocalModel: VocalModel) => {
+    if (this.snapshot.tool !== 'vocals' || this.snapshot.operation || this.snapshot.vocalModel === vocalModel) return;
+    this.stop(); this.capabilities = undefined; clearDownloadUrls();
+    this.emit({ vocalModel, devicePlan: undefined, result: undefined, mix: emptyMix(), dirty: false, revision: this.snapshot.revision + 1, heardRevision: null, error: '', detail: '', progress: 0 });
+    void this.inspectDevice();
+  };
   setSettings(update: Partial<Settings>) {
     this.stop();
     const settings = settingsForTool(this.snapshot.tool, { ...this.snapshot.settings, ...update });
     this.emit({ settings, revision: this.snapshot.revision + 1, heardRevision: null, result: undefined, operation: null, error: '', dirty: !!this.snapshot.file,
-      devicePlan: this.capabilities ? planDevice(this.capabilities, this.capabilities.mobile ? 'auto' : settings.backend, this.recovering, this.snapshot.tool) : undefined });
+      devicePlan: this.capabilities ? planDevice(this.capabilities, this.capabilities.mobile ? 'auto' : settings.backend, this.recovering, this.snapshot.tool, this.snapshot.vocalModel) : undefined });
     if (this.snapshot.tool === 'tempo' && this.snapshot.file && this.decoded && validTempo(settings)) {
       this.emit({ operation: 'preview', detail: 'Preparing preview…' });
       this.timer = setTimeout(() => { void this.preview(); }, 400);
@@ -99,7 +110,9 @@ export class ProcessingEngine {
 
   private request(command: WorkerCommand & { id: string }, token: number): Promise<WorkerEvent> {
     this.check(token); clearTimeout(this.idle);
-    this.worker ??= command.type === 'run' && command.tool === 'vocals' && command.settings.backend === 'wasm'
+    this.worker ??= command.type === 'run' && command.vocalModel
+      ? new Worker(new URL('../workers/mobile-vocals.worker.ts', import.meta.url), { type: 'module' })
+      : command.type === 'run' && command.tool === 'vocals' && command.settings.backend === 'wasm'
       ? new Worker(new URL('../workers/vocals.worker.ts', import.meta.url), { type: 'module' })
       : new Worker(new URL('../workers/processing.worker.ts', import.meta.url), { type: 'module' });
     const worker = this.worker;
@@ -187,18 +200,20 @@ export class ProcessingEngine {
       if (!plan.allowed) throw new Error(plan.reason);
       markRun(true);
       this.emit({ stage: 'decoding' });
-      const decoding = decode(file, true, plan);
+      const decoding = decode(file, plan.compactVocalModel ? 'mobile-vocals' : true, plan);
       const audio = await (plan.capabilities.mobile ? withDeadline(decoding, 45_000, 'This browser stopped responding while reading the audio. Try a local WAV or MP3 file.') : decoding);
       this.check(token);
       if (audio.channels[0].length * 8 * (tool === 'stems' ? 4 : 2) > Math.min(MAX_RESULT_BYTES, plan.maxResultBytes)) throw new Error('This result exceeds this device\'s audio memory budget. Choose a shorter song.');
       this.emit({ stage: 'loading' });
       const event = await this.request({ type: 'run', id: crypto.randomUUID(), tool, channels: audio.channels, sampleRate: audio.sampleRate,
         settings: { ...settingsForTool(tool, settings), backend: plan.backend, lowMemory: plan.lowMemory },
+        vocalModel: plan.compactVocalModel,
         ...(plan.capabilities.mobile ? { mobile: true } : {}) }, token);
       this.check(token); const raw = this.resultFrom(event, file.name);
       const order = tool === 'stems' ? ['Vocals', 'Drums', 'Bass', 'Other'] : ['Vocals', 'Instrumental'];
       const result = { ...raw, tracks: [...raw.tracks].sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name)) };
-      this.emit({ result, mix: initialMix(result.tracks, tool), dirty: true, operation: null, progress: 1, detail: '' });
+      this.recovering = false;
+      this.emit({ devicePlan: { ...plan, recovering: false }, result, mix: initialMix(result.tracks, tool), dirty: true, operation: null, progress: 1, detail: '' });
       markRun(false);
     };
     const run = async () => {

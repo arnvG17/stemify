@@ -3,7 +3,7 @@ import { ArrowRight, AudioLines, Check, CircleHelp, Download, FileAudio, HardDri
 import { DEFAULT_STUDIO_TOOL, type ExportFormat, type Tool } from '../core/types';
 import { engine, validTempo } from '../queue/engine';
 import { cachedModelIds, clearModelCache } from '../models/cache';
-import { MODELS } from '../models/registry';
+import { MOBILE_VOCALS_MODEL, MDX_VOCALS_MODEL, MODELS } from '../models/registry';
 import { Player, clock } from './Player';
 import { YouTubeImport } from './YouTubeImport';
 import { YouTubeDownload } from './YouTubeDownload';
@@ -242,6 +242,18 @@ export function App() {
       {notice}
       </div>
       {!file && <StudioWalkthrough key={tool} tool={tool} allowAutoPlay={!explaining} />}
+      {tool === 'vocals' && state.devicePlan?.compactVocalModel && <div className="mobile-model">
+        <label>Vocal model<select aria-label="Vocal model" disabled={busy} value={state.vocalModel} onChange={event => {
+          const model = event.target.value as typeof state.vocalModel;
+          guarded(() => engine.setVocalModel(model));
+        }}>
+          <option value="auto">Automatic · Open-Unmix</option>
+          <option value="open-unmix-clean">Open-Unmix · cleaner split</option>
+          <option value="open-unmix-strong">Open-Unmix · stronger</option>
+          <option value="mdx23c">MDX23C · slower</option>
+        </select></label>
+        {state.devicePlan.recovering && !busy && <p role="status">The previous run stopped early. Try Automatic with other tabs closed.</p>}
+      </div>}
       {!tempo && <DeviceCheck key={`device-${tool}`} plan={state.devicePlan} requested={settings.backend} busy={busy} onInspect={engine.inspectDevice} onBackend={backend => guarded(() => engine.setSettings({ backend }))} />}
       </div>
       <footer className="workspace-footer"><span><ShieldCheck size={14} />Processed on your device.</span>{file && <button disabled={busy} onClick={() => guarded(engine.clear)}><Trash2 size={13} />Clear audio</button>}</footer>
@@ -256,7 +268,7 @@ export function App() {
       {dialog === 'navigation' ? workspaceMenu : <>
       {dialog === 'discard' ? <><p id="discard-description">Your current mix has unsaved changes. Download it first, or discard it to continue.</p><div className="dialog-actions"><button className="secondary-button" onClick={() => { pending.current = undefined; setDialog(null); }}>Keep working</button><button className="danger-button" onClick={() => { const action = pending.current; pending.current = undefined; setDialog(null); action?.(); }}>Discard changes</button></div></> : <>
         {!phone && <p>Saved models are reused for later songs.</p>}
-        <div className="model-list">{Object.values(MODELS).map(model => <div className="model-info" key={model.id}><HardDrive size={24} /><div><strong>{model.name}</strong>{!phone && <span>{Math.round(model.bytes / 1024 ** 2)} MB</span>}</div><span className="status-pill">{cached.includes(model.id) ? 'Cached' : 'Not downloaded'}</span></div>)}</div>
+        <div className="model-list">{[...Object.values(MODELS), MOBILE_VOCALS_MODEL, MDX_VOCALS_MODEL].map(model => <div className="model-info" key={model.id}><HardDrive size={24} /><div><strong>{model.name}</strong>{!phone && <span>{Math.round(model.bytes / 1024 ** 2)} MB</span>}</div><span className="status-pill">{cached.includes(model.id) ? 'Cached' : 'Not downloaded'}</span></div>)}</div>
         <button className="secondary-button" disabled={busy} onClick={() => { engine.release(); void clearModelCache().then(() => { setCached([]); }); }}><Trash2 size={16} />Clear model cache</button>
       </>}
       </>}

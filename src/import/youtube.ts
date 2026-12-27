@@ -1,3 +1,4 @@
+import { isMobileDevice } from '../core/device';
 import { resolveYoutubeVideo, validateYoutubeVideo } from './youtube-video';
 import { decode } from '../core/decode';
 import { exportAudio } from '../export/download';
@@ -7,7 +8,8 @@ const MAX_BYTES = 300 * 1024 * 1024;
 const unavailable = 'YouTube import is temporarily unavailable. Try again shortly, or upload an audio file.';
 
 export async function importYoutubeAudio(url: string, signal: AbortSignal, progress: (fraction: number | undefined) => void, downloading: () => void, converting?: () => void): Promise<File> {
-  const source = await resolveYoutubeVideo(url, signal, true);
+  // Some mobile networks cannot reach the lookup host or workers.dev directly.
+  const source = isMobileDevice() ? undefined : await resolveYoutubeVideo(url, signal, true);
   const file = await retrieveYoutubeFile(url, 'mp3', signal, progress, downloading, source);
   signal.throwIfAborted();
   if (file.type === 'audio/mpeg') return file;
@@ -37,7 +39,7 @@ async function retrieveYoutubeFile(url: string, format: 'mp3' | 'mp4', signal: A
   const failure = audio ? unavailable : 'YouTube video download is temporarily unavailable. Try again shortly.';
   const customDomain = typeof location !== 'undefined' && ['stemify.arnv.in', 'stemify-audio.pages.dev'].includes(location.hostname);
   const path = audio ? YOUTUBE_API : '/api/youtube/video';
-  const endpoint = customDomain ? 'https://stemify.kriv.workers.dev' + path : path;
+  const endpoint = customDomain && (!audio || source) ? 'https://stemify.kriv.workers.dev' + path : path;
   let response: Response;
   try {
     response = await fetch(endpoint, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url, ...source }), signal: AbortSignal.any([signal, AbortSignal.timeout(240_000)]) });

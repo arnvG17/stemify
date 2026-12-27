@@ -1,5 +1,5 @@
 import { createSHA256 } from 'hash-wasm';
-import { MODELS, modelUrl, type ModelDescriptor } from './registry';
+import { MDX_VOCALS_MODEL, MOBILE_VOCALS_MODEL, MODELS, modelUrl, type ModelAsset } from './registry';
 import type { Progress } from '../core/types';
 import { withDeadline } from '../core/deadline';
 const CACHE_NAME = 'audio-lab-models-v1';
@@ -7,12 +7,12 @@ const DIRECTORY = 'audio-lab-models';
 async function directory(): Promise<FileSystemDirectoryHandle | null> {
   try { return await (await navigator.storage.getDirectory()).getDirectoryHandle(DIRECTORY, { create: true }); } catch { return null; }
 }
-export async function verified(bytes: Uint8Array, model: ModelDescriptor): Promise<boolean> {
+export async function verified(bytes: Uint8Array, model: ModelAsset): Promise<boolean> {
   if (bytes.byteLength !== model.bytes) return false;
   const hash = await createSHA256(); hash.init(); hash.update(bytes);
   return hash.digest() === model.sha256;
 }
-export async function loadModel(model: ModelDescriptor, progress: (p: Progress) => void, mobile = false): Promise<Uint8Array> {
+export async function loadModel(model: ModelAsset, progress: (p: Progress) => void, mobile = false): Promise<Uint8Array> {
   const storage = <T>(operation: Promise<T>) => mobile ? withDeadline(operation, 5_000, 'Model storage did not respond.') : operation;
   const run = async () => {
     if (mobile) progress({ stage: 'loading', progress: 0, detail: 'Looking for the saved model…' });
@@ -84,7 +84,7 @@ export async function loadModel(model: ModelDescriptor, progress: (p: Progress) 
 }
 export async function cachedModelIds(): Promise<string[]> {
   const dir = await directory(), found: string[] = [];
-  for (const model of Object.values(MODELS)) {
+  for (const model of [...Object.values(MODELS), MOBILE_VOCALS_MODEL, MDX_VOCALS_MODEL]) {
     try {
       if (dir && (await (await dir.getFileHandle(model.sha256)).getFile()).size === model.bytes) { found.push(model.id); continue; }
     } catch { /* An OPFS miss does not establish that the fallback cache missed. */ }

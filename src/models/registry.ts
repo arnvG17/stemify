@@ -1,5 +1,7 @@
-export interface ModelDescriptor {
+export interface ModelAsset {
   id: string; name: string; repo: string; revision: string; file: string; bytes: number; sha256: string;
+}
+export interface ModelDescriptor extends ModelAsset {
   sampleRate: number; samples: number; stems: string[]; vocalOnly: boolean; graph: 'waveform' | 'spectrogram';
 }
 export const STUDIO_VOCALS_MODEL = {
@@ -18,6 +20,16 @@ export const MODELS: Record<'stems' | 'vocals', ModelDescriptor> = {
   },
   vocals: STUDIO_VOCALS_MODEL,
 };
-export function modelUrl(model: ModelDescriptor): string {
+export const MOBILE_VOCALS_MODEL = {
+  id: 'umxhq-mobile-vocals-v1', name: 'Open-Unmix · Vocals', repo: 'MixDirective/open-unmix-umxhq-vocals-onnx',
+  revision: 'e06097d3193a4c3168b5ddd2a479a680b1176c16', file: 'model.onnx', bytes: 35623512,
+  sha256: 'f27742bb52b24cb039614dc76d0764e279df3eb2a9d6daa82c6daee3369ec747',
+} satisfies ModelAsset;
+export const MDX_VOCALS_MODEL = {
+  id: 'mdx23c-vocals-v1', name: 'MDX23C · Vocals', repo: 'urktv/urktv-separation',
+  revision: '93e25bf6c6b83d1a919caef7d60327c6e6740200', file: 'urktv-sep-fast-v2.onnx', bytes: 24030061,
+  sha256: '4bd8a2a9aa6555f1e71258415b0e888baa36ac6a8fd33ac87db7354e4d33e6dc',
+} satisfies ModelAsset;
+export function modelUrl(model: ModelAsset): string {
   return `https://huggingface.co/${model.repo}/resolve/${model.revision}/${model.file}`;
 }

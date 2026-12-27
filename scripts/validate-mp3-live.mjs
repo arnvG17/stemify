@@ -17,12 +17,13 @@ try {
     await page.route(/\/assets\/[^/]*Parser[^/]*\.js/, route => {
       parserRequests.push(route.request().url()); return route.abort();
     });
+    await page.route('https://prexzyapis.com/**', route => route.abort());
     let providerRequests = 0;
     page.on('request', request => { if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/youtube/import') providerRequests++; });
     for (const section of ['yt-mp3', 'tempo']) {
       console.log(`${base}: checking ${section}`);
       await page.goto(`${base}/#${section}`);
-      if (section === 'tempo') await page.getByRole('button', { name: 'Paste YouTube link', exact: true }).click();
+      if (section === 'tempo') await page.getByRole('button', { name: 'YouTube link', exact: true }).click();
       await page.getByLabel('YouTube video link').fill('https://youtu.be/jNQXAC9IVRw');
       const image = page.getByRole('img', { name: 'YouTube video thumbnail', exact: true });
       await image.waitFor();

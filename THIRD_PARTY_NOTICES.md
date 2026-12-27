@@ -54,3 +54,7 @@ Corresponding encoder source and build instructions: https://github.com/arseneyr
 zip.js remains a build dependency for packaging the optional YouTube helper source installer. It is no longer used for browser audio exports.
 
 YouTube MP3 cover art uses browser-id3-writer 6.4.0 (MIT), bundled in the browser. Its notice is included at `public/licenses/browser-id3-writer.txt`. The thumbnail is stored in an ID3v2.3 front-cover frame; audio is not re-encoded.
+
+Mobile vocal removal downloads the [Open-Unmix UMX-HQ vocals ONNX export](https://huggingface.co/MixDirective/open-unmix-umxhq-vocals-onnx/tree/e06097d3193a4c3168b5ddd2a479a680b1176c16), distributed upstream under the MIT license (© 2019 Inria). The pinned asset is 35,623,512 bytes with SHA-256 `f27742bb52b24cb039614dc76d0764e279df3eb2a9d6daa82c6daee3369ec747`. The build serves the unchanged CPU-only WASM runtime from the pinned ONNX Runtime Web package.
+
+The optional MDX23C model is the MIT-licensed [URKTV fast-v2 vocal separator](https://huggingface.co/urktv/urktv-separation/tree/93e25bf6c6b83d1a919caef7d60327c6e6740200), based on KUIELab's TFC-TDF v3. The pinned 24,030,061-byte download is verified before the worker adjusts its time dimension from 256 frames to 64. The adjustment preserves the model weights. The model card credits URKTV, KUIELab, and the upstream training project.

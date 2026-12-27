@@ -1,5 +1,5 @@
 import { parseBlob } from 'music-metadata';
-import { MAX_DURATION, MAX_FILE_BYTES } from './types';
+import { MAX_DURATION, MAX_FILE_BYTES, MOBILE_VOCAL_SAMPLE_RATE } from './types';
 /** Resample only the representative analysis excerpt, never the full source. */
 export async function analysisExcerpt(channels: Float32Array[], sampleRate: number): Promise<Float32Array[]> {
   const length = Math.min(channels[0].length, sampleRate * 90), offset = Math.floor((channels[0].length - length) / 2);
@@ -12,7 +12,7 @@ export async function analysisExcerpt(channels: Float32Array[], sampleRate: numb
   const rendered = await context.startRendering();
   return channels.map((_, i) => rendered.getChannelData(i).slice());
 }
-export async function decode(file: File, modelRate = true, limits?: { maxDuration: number; maxFileBytes: number }): Promise<{ channels: Float32Array[]; sampleRate: number; sourceRate: number; duration: number }> {
+export async function decode(file: File, mode: boolean | 'mobile-vocals' = true, limits?: { maxDuration: number; maxFileBytes: number }): Promise<{ channels: Float32Array[]; sampleRate: number; sourceRate: number; duration: number }> {
   if (file.size === 0) throw new Error('This file is empty. Choose an audio recording.');
   if (file.size > MAX_FILE_BYTES) throw new Error('Files must be smaller than 300 MiB.');
   if (limits && file.size > limits.maxFileBytes) throw new Error(`This device's processing mode allows files up to ${Math.round(limits.maxFileBytes / 1024 ** 2)} MiB. Choose a smaller recording.`);
@@ -29,14 +29,19 @@ export async function decode(file: File, modelRate = true, limits?: { maxDuratio
   if (duration > maxDuration + 0.1) throw new Error(`This device's processing mode allows clips up to ${maxDuration} seconds to reduce memory use. Choose a shorter clip. Your recording has not been trimmed.`);
   if (count > 2) throw new Error('Choose a mono or stereo file. Multichannel input is not supported yet.');
   if (sourceRate < 8000 || sourceRate > 192000) throw new Error('Choose audio with a sample rate between 8 and 192 kHz.');
-  const rate = modelRate ? 44100 : sourceRate;
+  const mobileVocals = mode === 'mobile-vocals';
+  const rate = mobileVocals ? MOBILE_VOCAL_SAMPLE_RATE : mode ? 44100 : sourceRate;
   if (duration * rate * 2 * 4 > 1024 ** 3) throw new Error('This decoded file exceeds the audio memory budget. Choose a shorter recording.');
   const context = new OfflineAudioContext(2, 1, rate);
   let buffer: AudioBuffer;
   try { buffer = await context.decodeAudioData(await file.arrayBuffer()); }
   catch { throw new Error('Your browser could not decode this recording. Try an uncompressed WAV, MP3 or FLAC file.'); }
   if (!buffer.length || buffer.duration > maxDuration + 0.01 || buffer.numberOfChannels > 2) throw new Error('Decoded audio exceeds this device\'s duration or channel limits. Choose a shorter clip.');
-  const left = buffer.getChannelData(0).slice();
-  const right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1).slice() : left.slice();
-  return { channels: [left, right], sampleRate: buffer.sampleRate, sourceRate, duration: buffer.duration };
+  const channels = Array.from({ length: buffer.numberOfChannels }, (_, index) => {
+    // The vocal worker takes ownership. No playback source references this AudioBuffer.
+    const channel = buffer.getChannelData(index);
+    return mobileVocals ? channel : channel.slice();
+  });
+  if (channels.length === 1 && !mobileVocals) channels.push(channels[0].slice());
+  return { channels, sampleRate: buffer.sampleRate, sourceRate, duration: buffer.duration };
 }

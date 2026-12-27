@@ -117,22 +117,26 @@ jobs:
           node --input-type=module <<'NODE'
           import { readFile } from 'node:fs/promises';
           const html = await readFile('.cloudflare/output/v1/workers/default/assets/index.html', 'utf8');
-          const script = html.match(/<script\b[^>]*\bsrc="([^"]+\.js)"/)?.[1];
-          if (!script) throw new Error('Missing production entry script');
+          const scripts = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+\.js)"/g)].map(match => match[1]);
+          const main = scripts.find(path => /\/assets\/main-[\w-]+\.js$/.test(path));
+          if (!main) throw new Error('Missing production main entry script');
           const sites = ['https://stemify.kriv.workers.dev', 'https://stemify.arnv.in'];
           for (const site of sites) {
             let found = false;
             for (let attempt = 0; attempt < 12; attempt++) {
               try {
                 const page = await fetch(site + '/?release=' + process.env.GITHUB_SHA, { cache: 'no-store', signal: AbortSignal.timeout(20000) });
-                if (page.ok && (await page.text()).includes(script)) {
-                  const asset = await fetch(new URL(script, site), { method: 'HEAD', signal: AbortSignal.timeout(20000) });
-                  if (asset.ok) { found = true; break; }
+                if (page.ok) {
+                  const liveHtml = await page.text();
+                  if (scripts.every(script => liveHtml.includes(script))) {
+                    const asset = await fetch(new URL(main, site), { method: 'HEAD', signal: AbortSignal.timeout(20000) });
+                    if (asset.ok) { found = true; break; }
+                  }
                 }
               } catch { /* allow time for edge propagation */ }
               await new Promise(resolve => setTimeout(resolve, 10000));
             }
             if (!found) throw new Error('New build not confirmed at ' + site);
-            console.log('Verified ' + site + ' : ' + script);
+            console.log('Verified ' + site + ' : ' + main);
           }
           NODE

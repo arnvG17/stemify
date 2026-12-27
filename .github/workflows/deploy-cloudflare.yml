@@ -1,0 +1,100 @@
+name: Deploy Stemify to Cloudflare
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stemify-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CI: 'true'
+      WRANGLER_SEND_METRICS: 'false'
+      DO_NOT_TRACK: '1'
+    steps:
+      - name: Check Cloudflare secret
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Add the CLOUDFLARE_API_TOKEN repository secret before deploying."
+            exit 1
+          fi
+
+      - name: Check out main
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install locked dependencies and prepare runtime
+        run: npm ci
+
+      - name: Run unit and API fixture tests
+        run: npm test
+
+      - name: Generate Cloudflare types
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --no-install cf workers types
+
+      - name: Type-check and build production
+        run: |
+          npx --no-install tsc -b
+          npx --no-install tsc -p tsconfig.worker.json
+          npx --no-install vite build --mode cloudflare
+
+      - name: Validate Pages build assets
+        run: node scripts/deploy-pages.mjs --dry-run
+
+      - name: Deploy Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          npx --no-install cf deploy --prebuilt --dry-run
+          npx --no-install cf deploy --prebuilt
+
+      - name: Deploy Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node scripts/deploy-pages.mjs
+
+      - name: Verify the new build on both production URLs
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFile } from 'node:fs/promises';
+          const html = await readFile('.cloudflare/output/v1/workers/default/assets/index.html', 'utf8');
+          const script = html.match(/<script\b[^>]*\bsrc="([^"]+\.js)"/)?.[1];
+          if (!script) throw new Error('Missing production entry script');
+          const sites = ['https://stemify.kriv.workers.dev', 'https://stemify.arnv.in'];
+          for (const site of sites) {
+            let found = false;
+            for (let attempt = 0; attempt < 12; attempt++) {
+              try {
+                const page = await fetch(site + '/?release=' + process.env.GITHUB_SHA, { cache: 'no-store', signal: AbortSignal.timeout(20000) });
+                if (page.ok && (await page.text()).includes(script)) {
+                  const asset = await fetch(new URL(script, site), { method: 'HEAD', signal: AbortSignal.timeout(20000) });
+                  if (asset.ok) { found = true; break; }
+                }
+              } catch { /* allow time for edge propagation */ }
+              await new Promise(resolve => setTimeout(resolve, 10000));
+            }
+            if (!found) throw new Error('New build not confirmed at ' + site);
+            console.log('Verified ' + site + ' : ' + script);
+          }
+          NODE

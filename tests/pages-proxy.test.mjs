@@ -1,6 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import proxy from '../deploy/stemify-audio/pages-worker.mjs';
-import worker from '../server/worker.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 it('serves Pages assets and forwards only YouTube requests to the fixed backend without private headers', async () => {
@@ -20,7 +19,7 @@ it('rejects cross-site API calls before forwarding to the shared backend', async
   expect(response.status).toBe(403); expect(upstream).not.toHaveBeenCalled();
 });
 
-for (const [name, handler] of [['Pages', proxy], ['Worker', worker]]) {
+for (const [name, handler] of [['Pages', proxy]]) {
   it(name + ' serves fresh document HTML but preserves video asset caching', async () => {
     const assets = { fetch: vi.fn()
       .mockResolvedValueOnce(new Response('<html>new build</html>', { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=86400', 'Cross-Origin-Embedder-Policy': 'require-corp' } }))

@@ -19,7 +19,7 @@ describe('hosted audio API through the Workers runtime', () => {
         // test environments. Keep the production binding unchanged and inject
         // a deterministic limiter into this handler test only.
         manifest: { mainModule: 'server/test-entry.js', modules: {
-          'server/test-entry.js': { type: 'esm', contents: `import worker from './worker.js'; export default { fetch(request) { return worker.fetch(request, { YOUTUBE_LIMIT: { limit: async ({key}) => ({success: key !== '203.0.113.255'}) } }); } };` },
+          'server/test-entry.js': { type: 'esm', contents: `import worker from './worker.js'; export default { fetch(request) { return worker.fetch(request, { YOUTUBE_LIMIT: { limit: async ({key}) => ({success: key !== '203.0.113.255'}) }, ASSETS: { fetch: async (req) => new URL(req.url).pathname === '/' ? new Response('<html>new build</html>', { headers: { 'Content-Type': 'text/html', 'Cache-Control': 'public, max-age=86400', 'Cross-Origin-Embedder-Policy': 'require-corp' } }) : new Response('video', { headers: { 'Content-Type': 'video/webm', 'Cache-Control': 'public, max-age=86400' } }) } }); } };` },
           'server/worker.js': { type: 'esm', contents: script },
           'helper/youtube-url.mjs': { type: 'esm', contents: await readFile('helper/youtube-url.mjs', 'utf8') },
         } },
@@ -34,6 +34,14 @@ describe('hosted audio API through the Workers runtime', () => {
   beforeEach(() => { replies = []; requests = []; address++; });
   afterAll(async () => { await runtime?.dispose(); });
 
+  it('serves fresh document HTML but preserves video asset caching', async () => {
+    const html = await runtime.dispatchFetch('https://stemify.example/');
+    expect(await html.text()).toBe('<html>new build</html>');
+    expect(html.headers.get('Cache-Control')).toContain('no-store');
+    expect(html.headers.get('Cross-Origin-Embedder-Policy')).toBe('require-corp');
+    const video = await runtime.dispatchFetch('https://stemify.example/assets/stem-walkthrough.webm');
+    expect(video.headers.get('Cache-Control')).toBe('public, max-age=86400');
+  });
   it('streams permitted audio-only media from the keyless lookup without forwarding visitor credentials', async () => {
     replies.push(lookup(), audio());
     const response = await request({ headers: { Authorization: 'Bearer private-app-value', Cookie: 'private-cookie' } });

@@ -42,6 +42,31 @@ jobs:
           node-version: '22'
           cache: npm
 
+      - name: Verify Cloudflare account and resource access
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFile } from 'node:fs/promises';
+          const config = await readFile('cloudflare.config.ts', 'utf8');
+          const account = config.match(/accountId:\s*['"]([a-f0-9]{32})['"]/)?.[1];
+          if (!account) throw new Error('Cannot determine Cloudflare account from config');
+          const checks = [
+            ['Account metadata access', ''],
+            ['Worker settings access', '/workers/scripts/stemify/settings'],
+            ['Pages project access', '/pages/projects/stemify-audio'],
+          ];
+          for (const [name, path] of checks) {
+            const response = await fetch('https://api.cloudflare.com/client/v4/accounts/' + account + path, {
+              headers: { Authorization: 'Bearer ' + process.env.CLOUDFLARE_API_TOKEN },
+              signal: AbortSignal.timeout(20000)
+            });
+            console.log(name + ': HTTP ' + response.status);
+            if (!response.ok) process.exitCode = 1;
+          }
+          if (process.exitCode) console.error('Check the token scope and account resource selection in Cloudflare.');
+          NODE
+
       - name: Install locked dependencies and prepare runtime
         run: npm ci
 
@@ -67,7 +92,20 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           npx --no-install cf deploy --prebuilt --dry-run
-          npx --no-install cf deploy --prebuilt
+          cat > "$RUNNER_TEMP/cf-request-diagnostics.mjs" <<'NODE'
+          const fetchOriginal = globalThis.fetch;
+          globalThis.fetch = async (input, options) => {
+            const response = await fetchOriginal(input, options);
+            const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url);
+            if (!response.ok && url.hostname === 'api.cloudflare.com') {
+              const path = url.pathname.replace(/[a-f0-9]{32,}/gi, '[id]');
+              const method = options?.method || input.method || 'GET';
+              console.error('Cloudflare API: ' + method + ' ' + path + ' -> HTTP ' + response.status);
+            }
+            return response;
+          };
+          NODE
+          NODE_OPTIONS="--import=$RUNNER_TEMP/cf-request-diagnostics.mjs" npx --no-install cf deploy --prebuilt
 
       - name: Deploy Pages
         env:

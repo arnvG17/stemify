@@ -56,6 +56,12 @@ async function api(path, auth, init = {}) {
   }
 }
 const projectPath = `/accounts/${account}/pages/projects/${project}`;
+// Use the existing project's actual production branch; a direct upload to
+// any other branch succeeds but only creates a preview URL.
+const projectBefore = await api(projectPath, token);
+const productionBranch = projectBefore.production_branch;
+if (!productionBranch) throw new Error('Pages project has no configured production branch.');
+console.log(JSON.stringify({ productionBranch, previousProduction: projectBefore.canonical_deployment?.id, domains: projectBefore.domains }));
 const { jwt } = await api(projectPath + '/upload-token', token);
 const json = value => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value) });
 const missing = new Set(await api('/pages/assets/check-missing', jwt, json({ hashes: files.map(file => file.hash) })));
@@ -77,9 +83,11 @@ await flush();
 await api('/pages/assets/upsert-hashes', jwt, json({ hashes: files.map(file => file.hash) }));
 const form = new FormData();
 form.set('manifest', JSON.stringify(Object.fromEntries(files.map(file => [file.name, file.hash]))));
-form.set('branch', 'main');
-form.set('commit_message', 'Publish Stemify with the shared YouTube backend');
-form.set('commit_dirty', 'true');
+form.set('branch', productionBranch);
+const revision = process.env.GITHUB_SHA;
+if (revision && /^[a-f0-9]{40}$/.test(revision)) form.set('commit_hash', revision);
+form.set('commit_message', revision ? 'Publish Stemify ' + revision.slice(0, 7) : 'Publish Stemify with the shared YouTube backend');
+form.set('commit_dirty', revision ? 'false' : 'true');
 form.set('pages_build_output_dir', buildOutput);
 form.set('_worker.js', new Blob([worker], { type: 'application/javascript+module' }), '_worker.js');
 for (const name of ['_headers', '_redirects']) {
@@ -87,4 +95,20 @@ for (const name of ['_headers', '_redirects']) {
   catch (error) { if (error.code !== 'ENOENT') throw error; }
 }
 const deployment = await api(projectPath + '/deployments', token, { method: 'POST', body: form });
-console.log(JSON.stringify({ deploymentId: deployment.id, url: deployment.url, status: deployment.latest_stage?.status, project }));
+console.log(JSON.stringify({ deploymentId: deployment.id, url: deployment.url, environment: deployment.environment, status: deployment.latest_stage?.status, project }));
+if (deployment.environment && deployment.environment !== 'production') throw new Error('Pages created a preview, not a production deployment.');
+// Direct uploads are asynchronous. Do not report success until the production
+// alias has been moved to this exact deployment.
+let confirmed = false;
+for (let attempt = 0; attempt < 30; attempt++) {
+  const current = await api(projectPath + '/deployments/' + deployment.id, token);
+  if (['failure', 'canceled'].includes(current.latest_stage?.status)) throw new Error('Pages deployment failed: ' + current.latest_stage?.status);
+  const projectNow = await api(projectPath, token);
+  if (projectNow.canonical_deployment?.id === deployment.id && current.environment === 'production' && current.latest_stage?.status === 'success') {
+    console.log(JSON.stringify({ productionDeployment: deployment.id, url: current.url, aliases: current.aliases, status: current.latest_stage?.status }));
+    confirmed = true;
+    break;
+  }
+  await new Promise(resolve => setTimeout(resolve, 5000));
+}
+if (!confirmed) throw new Error('Pages upload completed but its production alias did not confirm the new deployment.');

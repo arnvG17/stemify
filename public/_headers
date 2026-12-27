@@ -9,3 +9,18 @@
 /runtime/*
   Cache-Control: public, max-age=86400
 
+# The entry HTML must always select the current hashed JavaScript and video assets.
+/
+  Cache-Control: no-store, max-age=0, must-revalidate
+
+/index.html
+  Cache-Control: no-store, max-age=0, must-revalidate
+
+/explain
+  Cache-Control: no-store, max-age=0, must-revalidate
+
+/explain.html
+  Cache-Control: no-store, max-age=0, must-revalidate
+
+/studio
+  Cache-Control: no-store, max-age=0, must-revalidate

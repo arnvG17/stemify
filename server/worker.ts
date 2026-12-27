@@ -113,7 +113,13 @@ function videoCorsOrigin(request: Request): string | undefined {
 const handler = {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname !== '/api/youtube' && !url.pathname.startsWith('/api/youtube/')) return env.ASSETS.fetch(request);
+    if (url.pathname !== '/api/youtube' && !url.pathname.startsWith('/api/youtube/')) {
+      const asset = await env.ASSETS.fetch(request);
+      if (!asset.headers.get('Content-Type')?.includes('text/html')) return asset;
+      const headers = new Headers(asset.headers);
+      headers.set('Cache-Control', 'no-store, max-age=0, must-revalidate');
+      return new Response(asset.body, { status: asset.status, statusText: asset.statusText, headers });
+    }
     const origin = request.headers.get('Origin');
     if (!videoCorsOrigin(request) && ((origin && origin !== url.origin) || request.headers.get('Sec-Fetch-Site') === 'cross-site')) return json(403, 'Open Stemify to download a YouTube video.');
     if (url.pathname === '/api/youtube/thumbnail') {

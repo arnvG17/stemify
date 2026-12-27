@@ -112,31 +112,39 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: node scripts/deploy-pages.mjs
 
-      - name: Verify the new build on both production URLs
+      - name: Verify the permanent public URLs and all walkthrough assets
         run: |
           node --input-type=module <<'NODE'
-          import { readFile } from 'node:fs/promises';
-          const html = await readFile('.cloudflare/output/v1/workers/default/assets/index.html', 'utf8');
+          import { readFile, readdir } from 'node:fs/promises';
+          const dir = '.cloudflare/output/v1/workers/default/assets';
+          const html = await readFile(dir + '/index.html', 'utf8');
+          const videos = (await readdir(dir + '/assets')).filter(name => /-walkthrough-[\w-]+\.webm$/.test(name));
+          if (videos.length !== 5) throw new Error('Expected five individual walkthroughs, found ' + videos.length);
           const scripts = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+\.js)"/g)].map(match => match[1]);
           const main = scripts.find(path => /\/assets\/main-[\w-]+\.js$/.test(path));
           if (!main) throw new Error('Missing production main entry script');
-          const sites = ['https://stemify.kriv.workers.dev', 'https://stemify.arnv.in'];
+          const sites = ['https://stemify.kriv.workers.dev', 'https://stemify-audio.pages.dev', 'https://stemify.arnv.in'];
           for (const site of sites) {
             let found = false;
             for (let attempt = 0; attempt < 12; attempt++) {
               try {
-                const page = await fetch(site + '/?release=' + process.env.GITHUB_SHA, { cache: 'no-store', signal: AbortSignal.timeout(20000) });
+                const page = await fetch(site + '/', { headers: { Accept: 'text/html' }, signal: AbortSignal.timeout(20000) });
                 if (page.ok) {
                   const liveHtml = await page.text();
                   if (scripts.every(script => liveHtml.includes(script))) {
                     const asset = await fetch(new URL(main, site), { method: 'HEAD', signal: AbortSignal.timeout(20000) });
-                    if (asset.ok) { found = true; break; }
+                    if (asset.ok && page.headers.get('Cache-Control')?.includes('no-store')) { found = true; break; }
                   }
                 }
               } catch { /* allow time for edge propagation */ }
               await new Promise(resolve => setTimeout(resolve, 10000));
             }
             if (!found) throw new Error('New build not confirmed at ' + site);
-            console.log('Verified ' + site + ' : ' + main);
+            const results = await Promise.all(videos.map(async file => {
+              const response = await fetch(site + '/assets/' + file, { method: 'HEAD', signal: AbortSignal.timeout(20000) });
+              if (!response.ok || !response.headers.get('Content-Type')?.includes('video/webm')) throw new Error('Missing walkthrough: ' + site + '/assets/' + file);
+              return file;
+            }));
+            console.log('Verified ' + site + ' : ' + main + ' and ' + results.length + ' silent walkthroughs');
           }
           NODE

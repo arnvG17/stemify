@@ -19,7 +19,7 @@ describe('hosted audio API through the Workers runtime', () => {
         // test environments. Keep the production binding unchanged and inject
         // a deterministic limiter into this handler test only.
         manifest: { mainModule: 'server/test-entry.js', modules: {
-          'server/test-entry.js': { type: 'esm', contents: `import worker from './worker.js'; export default { fetch(request) { return worker.fetch(request, { YOUTUBE_LIMIT: { limit: async ({key}) => ({success: key !== '203.0.113.255'}) }, ASSETS: { fetch: async (req) => new URL(req.url).pathname === '/' ? new Response('<html>new build</html>', { headers: { 'Content-Type': 'text/html', 'Cache-Control': 'public, max-age=86400', 'Cross-Origin-Embedder-Policy': 'require-corp' } }) : new Response('video', { headers: { 'Content-Type': 'video/webm', 'Cache-Control': 'public, max-age=86400' } }) } }); } };` },
+          'server/test-entry.js': { type: 'esm', contents: `import worker from './worker.js'; export default { fetch(request) { return worker.fetch(request, { SAMPLECUT_API_KEY: request.headers.has('X-Test-Samplecut') ? 'fixture-secret' : undefined, YOUTUBE_LIMIT: { limit: async ({key}) => ({success: key !== '203.0.113.255'}) }, ASSETS: { fetch: async (req) => new URL(req.url).pathname === '/' ? new Response('<html>new build</html>', { headers: { 'Content-Type': 'text/html', 'Cache-Control': 'public, max-age=86400', 'Cross-Origin-Embedder-Policy': 'require-corp' } }) : new Response('video', { headers: { 'Content-Type': 'video/webm', 'Cache-Control': 'public, max-age=86400' } }) } }); } };` },
           'server/worker.js': { type: 'esm', contents: script },
           'helper/youtube-url.mjs': { type: 'esm', contents: await readFile('helper/youtube-url.mjs', 'utf8') },
         } },
@@ -56,6 +56,56 @@ describe('hosted audio API through the Workers runtime', () => {
     expect(new URL(requests[0].url).searchParams.get('url')).toBe('https://www.youtube.com/watch?v=jNQXAC9IVRw');
     expect(requests[1].url).toBe(audioUrl);
     for (const incoming of requests) { expect(incoming.headers.authorization).toBeUndefined(); expect(incoming.headers.cookie).toBeUndefined(); }
+  });
+  it('switches to Samplecut only when the primary is down and never forwards user credentials', async () => {
+    const headers = { 'X-Test-Samplecut': '1', Cookie: 'private', Authorization: 'Bearer user' };
+    replies.push(new Response('down', { status: 503 }), new Response(new Uint8Array([1, 2, 3]), { headers: {
+      'Content-Type': 'audio/mpeg', 'X-Samplecut-Track-Duration-Sec': '42', 'X-Samplecut-Title': 'Test%20MP3',
+    } }));
+    const response = await request({ headers });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('X-Audio-Duration')).toBe('42');
+    expect(response.headers.get('X-Audio-Title')).toBe('Test%20MP3');
+    expect(response.headers.get('Content-Type')).toBe('audio/mpeg');
+    expect([...new Uint8Array(await response.arrayBuffer())]).toEqual([1, 2, 3]);
+    expect(requests).toHaveLength(2);
+    expect(requests[1]).toMatchObject({ url: 'https://api.samplecut.app/v1/downloads',
+      body: { url: 'https://www.youtube.com/watch?v=jNQXAC9IVRw', format: 'mp3', response: 'file' } });
+    expect(requests[1].headers.authorization).toBe('Bearer fixture-secret');
+    expect(requests[1].headers.cookie).toBeUndefined();
+    expect(requests[0].headers.authorization).toBeUndefined();
+    replies.push(lookup(), audio());
+    await (await request({ headers })).arrayBuffer();
+    expect(requests).toHaveLength(4);
+  });
+  it('does not use Samplecut for restrictions, rate limits, or a browser retry', async () => {
+    const headers = { 'X-Test-Samplecut': '1' };
+    replies.push(new Response('busy', { status: 429 }), new Response('denied', { status: 403 }), new Response('down', { status: 503 }));
+    expect((await request({ headers })).status).toBe(429);
+    expect((await request({ headers })).status).toBe(503);
+    expect((await request({ headers, body: JSON.stringify({ url: 'https://youtu.be/jNQXAC9IVRw', mediaUrl: audioUrl, browserRetry: true }) })).status).toBe(502);
+    expect(requests).toHaveLength(3);
+  });
+  it('handles a failed backup without exposing its credentials or accepting unverified MP3s', async () => {
+    const headers = { 'X-Test-Samplecut': '1' };
+    replies.push(new Response('down', { status: 503 }), Response.json({ error: 'fixture-secret' }, { status: 401 }),
+      new Response('down', { status: 503 }), new Response('fake', { headers: { 'Content-Type': 'audio/mpeg' } }));
+    expect(await (await request({ headers })).text()).not.toContain('fixture-secret');
+    expect((await request({ headers })).status).toBe(422);
+    expect(requests).toHaveLength(4);
+  });
+  it('recovers from a phone decoder failure with a full Samplecut MP3', async () => {
+    replies.push(new Response('fixture', { headers: { 'Content-Type': 'audio/mpeg', 'X-Samplecut-Track-Duration-Sec': '19' } }));
+    const response = await request({ headers: { 'X-Test-Samplecut': '1' }, body: JSON.stringify({ url: 'https://youtu.be/jNQXAC9IVRw', conversionFailed: true }) });
+    expect(response.status).toBe(200);
+    expect(requests.map(r => r.url)).toEqual(['https://api.samplecut.app/v1/downloads']);
+  });
+  it('tries an alternate valid audio format when the first is unavailable', async () => {
+    replies.push(Response.json({ status: true, data: { downloads: [
+      { type: 'audio', url: audioUrl }, { type: 'audio', url: audioUrl.replace('140', '139') },
+    ] } }), new Response('missing', { status: 404 }), audio());
+    expect((await request()).status).toBe(200);
+    expect(requests).toHaveLength(3);
   });
   it('streams the validated browser-resolved audio source directly', async () => {
     replies.push(audio());

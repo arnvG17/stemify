@@ -265,6 +265,14 @@ export function App() {
           <option value="open-unmix-strong">Open-Unmix · stronger</option>
           <option value="mdx23c">MDX23C · slower</option>
         </select></label>
+        <label className="isolation-toggle">
+          <input type="checkbox" checked={state.extraIsolation} disabled={busy} onChange={event => {
+            const checked = event.target.checked;
+            guarded(() => engine.setIsolation(checked));
+          }} />
+          Extra isolation
+        </label>
+        <p>{state.extraIsolation ? 'Reduces bleed in both tracks. Quiet details may sound softer.' : 'Keeps both tracks complementary so they add up to the original.'}</p>
         {(busy || result) && <p>{state.serverBusy ? 'Server · Studio vocals' : result?.metrics.engine || state.devicePlan.reason}</p>}
         {state.devicePlan.recovering && !busy && <p role="status">The previous run stopped early. Select the same file to reuse any saved sections.</p>}
       </div>}

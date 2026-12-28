@@ -12,7 +12,7 @@ self.onmessage = async ({ data }: MessageEvent<WorkerCommand>) => {
     if (sampleRate !== MOBILE_VOCAL_SAMPLE_RATE || channels.length < 1 || channels.length > 2 || !channels[0].length || channels.some(channel => channel.length !== channels[0].length)) {
       throw new Error('The mobile vocal model received invalid audio.');
     }
-    const { tracks, metrics } = await separateMobileVocals(channels, vocalModel, progress => send({ type: 'progress', id, ...progress }), data.checkpoint, data.automatic ? data.targetMs : undefined);
+    const { tracks, metrics } = await separateMobileVocals(channels, vocalModel, progress => send({ type: 'progress', id, ...progress }), data.checkpoint, data.automatic ? data.targetMs : undefined, data.extraIsolation);
     const transfer = tracks.flatMap(track => [...track.channels, track.peaks].map(samples => samples.buffer as ArrayBuffer));
     send({ type: 'result', id, tracks, sampleRate, metrics }, [...new Set(transfer)]);
   } catch (error) {

@@ -7,6 +7,7 @@ import { makePeaks } from './segments';
 import { createMdxEstimator, MDX_CORE, MDX_OVERLAP, shortenMdxGraph } from './mdx-vocals';
 
 import { shortenSpleeter, spleeterEstimator, SPLEETER_CORE, SPLEETER_OVERLAP } from './spleeter';
+import { reduceSpill } from './isolation';
 import { checkpoints } from './checkpoints';
 import { withDeadline } from '../core/deadline';
 
@@ -122,7 +123,7 @@ async function estimateWindow(session: ort.InferenceSession, channels: Float32Ar
   }
 }
 
-export async function separateMobileVocals(channels: Float32Array[], modelKey: CompactVocalModel, progress: (p: Progress) => void, secret?: string, deadline?: number): Promise<{ tracks: Track[]; metrics: Metrics }> {
+export async function separateMobileVocals(channels: Float32Array[], modelKey: CompactVocalModel, progress: (p: Progress) => void, secret?: string, deadline?: number, extraIsolation = false): Promise<{ tracks: Track[]; metrics: Metrics }> {
   const started = performance.now(), length = channels[0].length;
   const blend = modelKey === 'blend', first = blend ? 'open-unmix-clean' : modelKey;
   const mdx = first === 'mdx23c', model = mdx ? MDX_VOCALS_MODEL : MOBILE_VOCALS_MODEL;
@@ -133,15 +134,17 @@ export async function separateMobileVocals(channels: Float32Array[], modelKey: C
   let inferenceMs = 0, loadMs = 0, segments = 0, processed = 0, restoredSegments = 0;
   const vocals = channels.map(() => new Float32Array(length));
   const passes = blend ? 2 : 1;
+  const firstWeight = blend ? .4 : 1;
   for (let pass = 0; pass < passes; pass++) {
     // Pass one is itself a full-quality compact result. If a second pass
     // would miss the target, finish the entire song with that estimate.
     if (pass && deadline && Date.now() + inferenceMs * 2 + 8000 > deadline) {
-      for (const channel of vocals) for (let i = 0; i < channel.length; i++) channel[i] *= 2;
+      for (const channel of vocals) for (let i = 0; i < channel.length; i++) channel[i] /= firstWeight;
       variant = OPEN_UNMIX_VARIANTS['open-unmix-clean'];
       engine = variant.name + ' · CPU (1 thread)';
       break;
     }
+    const passWeight = pass ? 1 - firstWeight : firstWeight;
     const loadStart = performance.now();
     const core = pass ? SPLEETER_CORE : mdx ? MDX_CORE : CORE;
     const overlap = pass ? SPLEETER_OVERLAP : mdx ? MDX_OVERLAP : OVERLAP;
@@ -176,7 +179,7 @@ export async function separateMobileVocals(channels: Float32Array[], modelKey: C
           for (let i = 0; i < count; i++) {
             const fade = segment && i < overlap ? (i + 1) / (overlap + 1)
               : segment + 1 < total && i >= step ? (core - i) / (overlap + 1) : 1;
-            dest[start + i] += samples[i] * fade / passes;
+            dest[start + i] += samples[i] * fade * passWeight;
           }
         }
         if (restored) restoredSegments++;
@@ -190,10 +193,17 @@ export async function separateMobileVocals(channels: Float32Array[], modelKey: C
     } finally { await session.release(); await backing?.release(); }
   }
 
-  progress({ stage: 'reconstructing', progress: 1, detail: 'Preparing vocals and instrumental…', engine });
+  progress({ stage: 'reconstructing', progress: 0, detail: 'Preparing vocals and instrumental…', engine });
   for (let c = 0; c < channels.length; c++) for (let i = 0; i < length; i++) channels[c][i] -= vocals[c][i];
+  if (extraIsolation) {
+    const cleanupStart = performance.now();
+    reduceSpill(vocals, channels, fraction => {
+      progress({ stage: 'reconstructing', progress: fraction, detail: 'Reducing spill in both tracks…', engine,
+        etaSeconds: (performance.now() - cleanupStart) / 1000 * (1 - fraction) / fraction });
+    });
+  }
   return {
     tracks: [{ name: 'Vocals', channels: vocals, peaks: makePeaks(vocals) }, { name: 'Instrumental', channels, peaks: makePeaks(channels) }],
-    metrics: { elapsedMs: performance.now() - started, inferenceMs, loadMs, engine, segments, restoredSegments, profile: variant.profile, modelSha256: model.sha256 },
+    metrics: { elapsedMs: performance.now() - started, inferenceMs, loadMs, engine, segments, restoredSegments, extraIsolation, profile: variant.profile, modelSha256: model.sha256 },
   };
 }

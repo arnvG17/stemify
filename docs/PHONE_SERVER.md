@@ -6,6 +6,12 @@ Automatic starts with the cleaner Open-Unmix model at 22.05 kHz. If there is roo
 
 Encrypted estimates for each section are saved in the browser cache where available. Only the tab session keeps the decryption key. Reselecting the same file after a crash can restore sections if its decoded samples and model match. Cancel, clearing the recording and successful processing drop the key and request cache deletion. Abandoned caches older than one day are removed on a later visit.
 
+## Extra isolation
+
+Automatic and the manual phone models now default to Extra isolation. After releasing the model, the phone compares local vocal and backing energy in short overlapping stereo windows. It attenuates spill separately in each track. The worker keeps about three seconds of spectra and the margin needed for the next block. Turning this control off preserves the exact complementary two-track mix. The blend now gives Spleeter 60% and Open-Unmix 40%.
+
+The independent cleanup reduced both leakage measures on all eight excerpts. The compact cleaner split measured median reductions of 1.44 dB in the vocal channel and 1.11 dB in the backing. The 60/40 blend measured 2.15 dB and 2.01 dB respectively. These compare cleanup on and off for the same model. Quiet details can be attenuated too. Median vocal SDR fell by about 0.24 dB for compact and 0.28 dB for the blend. The following table records the earlier comparison before this change.
+
 ## Reference comparison
 
 Eight local stereo excerpts had separate reference vocals and backing. The leakage measure compares energy in bins where the unwanted source is more than four times as strong as the wanted source, using 2,048-sample Hann windows and a 512-sample hop at 22.05 kHz. The following are median paired changes from the original Open-Unmix output in dB. Lower leakage and higher vocal SDR are better.

@@ -56,6 +56,8 @@ try {
   async function separate(label) {
     console.log(`${label}: starting separation`);
     await page.getByLabel('Vocal model', { exact: true }).selectOption(selected);
+    const extra = process.env.STEMIFY_NATURAL !== '1';
+    await page.getByLabel('Extra isolation').setChecked(extra);
     await page.getByRole('button', { name: 'Remove vocals', exact: true }).click();
     const timer = setInterval(async () => {
       try { console.log(await page.getByRole('status', { name: 'Processing status' }).innerText({ timeout: 1000 })); } catch { /* The result may have arrived. */ }
@@ -94,7 +96,9 @@ try {
       maxError = Math.max(maxError, Math.abs(vocal + backing - sample));
       peakVocal = Math.max(peakVocal, Math.abs(vocal)); peakBacking = Math.max(peakBacking, Math.abs(backing));
     }
-    assert(maxError < 1e-6);
+    assert.equal(metrics.extraIsolation, extra);
+    if (!extra) assert(maxError < 1e-6);
+    else assert(Number.isFinite(maxError) && maxError > 0 && maxError < 1);
     assert(peakVocal > 0.001 && peakBacking > 0.001, 'Expected audible vocal and instrumental outputs.');
     await page.getByLabel('Export format').selectOption('mp3');
     for (const name of names) {

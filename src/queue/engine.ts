@@ -12,7 +12,7 @@ import * as server from './phone-server';
 
 class TooSlow extends Error {}
 interface Snapshot {
-  vocalModel: VocalModel; file?: File; tool: Tool; settings: Settings; analysis?: Analysis; result?: AudioResult;
+  extraIsolation: boolean; vocalModel: VocalModel; file?: File; tool: Tool; settings: Settings; analysis?: Analysis; result?: AudioResult;
   revision: number; heardRevision: number | null; mix: MixState; dirty: boolean;
   operation: Operation | null; stage?: Stage; etaSeconds?: number; progress: number; detail: string; error: string;
   devicePlan?: DevicePlan; started?: number; remote?: server.Ready; serverBusy?: boolean; consent?: string; fallback?: string;
@@ -24,7 +24,7 @@ export const validTempo = (settings: Settings) => settings.bpmDetected && Number
 
 /** Owns exactly one source and one processed result. No background song queue. */
 export class ProcessingEngine {
-  private snapshot: Snapshot = { vocalModel: 'auto', tool: 'stems', settings: settingsForTool('stems'), revision: 0, heardRevision: null, mix: emptyMix(), dirty: false, operation: null, progress: 0, detail: '', error: '' };
+  private snapshot: Snapshot = { extraIsolation: true, vocalModel: 'auto', tool: 'stems', settings: settingsForTool('stems'), revision: 0, heardRevision: null, mix: emptyMix(), dirty: false, operation: null, progress: 0, detail: '', error: '' };
   private listeners = new Set<() => void>();
   private decoded?: Awaited<ReturnType<typeof decode>>;
   private worker?: Worker;
@@ -102,6 +102,11 @@ export class ProcessingEngine {
     this.emit({ tool, devicePlan: undefined, settings: settingsForTool(tool, this.snapshot.settings), result: undefined, mix: emptyMix(), dirty: false, revision: this.snapshot.revision + 1, heardRevision: null, operation: null, error: '', detail: '' });
     if (tool === 'tempo' && this.snapshot.file) await this.prepareTempo();
   }
+  setIsolation = (extraIsolation: boolean) => {
+    if (this.snapshot.operation || this.snapshot.tool !== 'vocals') return;
+    this.stop(); clearDownloadUrls();
+    this.emit({ extraIsolation, result: undefined, mix: emptyMix(), dirty: false, revision: this.snapshot.revision + 1, error: '' });
+  };
   setVocalModel = (vocalModel: VocalModel) => {
     if (this.snapshot.tool !== 'vocals' || this.snapshot.operation || this.snapshot.vocalModel === vocalModel) return;
     this.stop(); this.capabilities = undefined; clearDownloadUrls();
@@ -299,7 +304,7 @@ export class ProcessingEngine {
       const event = await this.request({ type: 'run', id: crypto.randomUUID(), tool, channels: audio.channels, sampleRate: audio.sampleRate,
         settings: { ...settingsForTool(tool, settings), backend: plan.backend, lowMemory: plan.lowMemory },
         vocalModel: plan.compactVocalModel,
-        ...(plan.compactVocalModel ? { checkpoint: checkpointKey(), targetMs, automatic: this.snapshot.vocalModel === 'auto' } : {}),
+        ...(plan.compactVocalModel ? { checkpoint: checkpointKey(), extraIsolation: this.snapshot.extraIsolation, targetMs, automatic: this.snapshot.vocalModel === 'auto' } : {}),
         ...(plan.capabilities.mobile ? { mobile: true } : {}) }, token);
       this.check(token); const raw = this.resultFrom(event, file.name);
       const order = tool === 'stems' ? ['Vocals', 'Drums', 'Bass', 'Other'] : ['Vocals', 'Instrumental'];

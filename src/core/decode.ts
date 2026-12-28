@@ -32,7 +32,9 @@ export async function readMetadata(file: File, limits?: { maxDuration: number; m
   return { duration, sourceRate, count, maxDuration, bytes: file.size };
 }
 export type SongInfo = Awaited<ReturnType<typeof readMetadata>>;
-export async function decode(file: File, mode: boolean | 'mobile-vocals' = true, limits?: { maxDuration: number; maxFileBytes: number }, info?: SongInfo) {
+export class AudioDecodeError extends Error {}
+
+export async function decode(file: File, mode: boolean | 'mobile-vocals' | 'convert-mp3' = true, limits?: { maxDuration: number; maxFileBytes: number }, info?: SongInfo) {
   const { duration, sourceRate, maxDuration } = info ?? await readMetadata(file, limits);
   const mobileVocals = mode === 'mobile-vocals';
   const rate = mobileVocals ? MOBILE_VOCAL_SAMPLE_RATE : mode ? 44100 : sourceRate;
@@ -40,13 +42,13 @@ export async function decode(file: File, mode: boolean | 'mobile-vocals' = true,
   const context = new OfflineAudioContext(2, 1, rate);
   let buffer: AudioBuffer;
   try { buffer = await context.decodeAudioData(await file.arrayBuffer()); }
-  catch { throw new Error('Your browser could not decode this recording. Try an uncompressed WAV, MP3 or FLAC file.'); }
+  catch { throw new AudioDecodeError('Your browser could not decode this recording. Try an uncompressed WAV, MP3 or FLAC file.'); }
   if (!buffer.length || buffer.duration > maxDuration + 0.01 || buffer.numberOfChannels > 2) throw new Error('Decoded audio exceeds this device\'s duration or channel limits. Choose a shorter clip.');
   const channels = Array.from({ length: buffer.numberOfChannels }, (_, index) => {
-    // The vocal worker takes ownership. No playback source references this AudioBuffer.
+    // Conversion and phone separation own these channels. No playback source references the decoded buffer.
     const channel = buffer.getChannelData(index);
-    return mobileVocals ? channel : channel.slice();
+    return mobileVocals || mode === 'convert-mp3' ? channel : channel.slice();
   });
-  if (channels.length === 1 && !mobileVocals) channels.push(channels[0].slice());
+  if (channels.length === 1 && !mobileVocals && mode !== 'convert-mp3') channels.push(channels[0].slice());
   return { channels, sampleRate: buffer.sampleRate, sourceRate, duration: buffer.duration };
 }

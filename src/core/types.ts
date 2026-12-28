@@ -10,11 +10,11 @@ export type Stage = 'checking' | 'uploading' | 'decoding' | 'analysing' | 'downl
 export interface Settings { sourceBpm: number; targetBpm: number; semitones: number; backend: Backend; overlap: number; bpmDetected?: boolean; lowMemory?: boolean; }
 export interface Analysis { bpm: number | null; key: string | null; scale: string | null; strength: number | null; }
 export interface Track { name: string; channels: Float32Array[]; peaks: Float32Array; }
-export interface Metrics { elapsedMs: number; inferenceMs: number; loadMs: number; engine: string; segments: number; restoredSegments?: number; profile?: string; modelSha256?: string; overlap?: number; }
+export interface Metrics { elapsedMs: number; inferenceMs: number; loadMs: number; engine: string; segments: number; restoredSegments?: number; extraIsolation?: boolean; profile?: string; modelSha256?: string; overlap?: number; }
 export interface AudioResult { id: string; name: string; sampleRate: number; tracks: Track[]; duration: number; metrics: Metrics; }
 export interface Progress { stage: Stage; progress: number; detail: string; etaSeconds?: number; engine?: string; secondsPerSecond?: number; }
 export type WorkerCommand =
-  | { type: 'run'; id: string; tool: Tool; channels: Float32Array[]; sampleRate: number; settings: Settings; mobile?: boolean; vocalModel?: CompactVocalModel; checkpoint?: string; targetMs?: number; automatic?: boolean }
+  | { type: 'run'; id: string; tool: Tool; channels: Float32Array[]; sampleRate: number; settings: Settings; mobile?: boolean; vocalModel?: CompactVocalModel; checkpoint?: string; targetMs?: number; automatic?: boolean; extraIsolation?: boolean }
   | { type: 'analyse'; id: string; channels: Float32Array[]; sampleRate: number }
   | { type: 'release' };
 export type WorkerEvent =

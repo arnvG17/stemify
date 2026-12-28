@@ -32,7 +32,8 @@ export function YouTubeDownload({ format }: { format: 'mp3' | 'mp4' }) {
       let source = cache.current?.url === video ? cache.current.file : await retrieve(video, cancellation.signal,
         value => { if (mounted.current && !cancellation.signal.aborted) setProgress(value); },
         () => { if (mounted.current && !cancellation.signal.aborted) setStatus(audio ? 'Downloading audio.' : 'Downloading MP4.'); },
-        () => { if (mounted.current && !cancellation.signal.aborted) setStatus(audio ? 'Converting to MP3 on your device.' : 'Checking video and audio.'); });
+        () => { if (mounted.current && !cancellation.signal.aborted) setStatus(audio ? 'Converting to MP3 on your device.' : 'Checking video and audio.'); },
+        (service: string) => { if (mounted.current && !cancellation.signal.aborted) setStatus('Trying ' + service + '…'); });
       if (!mounted.current || cancellation.signal.aborted) return;
       let covered = cache.current?.url === video && cache.current.covered;
       cache.current = { url: video, file: source, covered };
@@ -64,6 +65,6 @@ export function YouTubeDownload({ format }: { format: 'mp3' | 'mp4' }) {
     {status && <p className="downloader-status" role="status">{status}</p>}
     {error && <p className="youtube-error" role="alert">{error}</p>}
     {file && <div className="downloader-result"><div><strong>{file.name}</strong><span>{(file.size / 1024 / 1024).toFixed(1)} MB · {format.toUpperCase()}</span></div><button className="secondary-button" onClick={() => downloadSource(file)}><Download size={16} />Save again</button></div>}
-    <p className="downloader-note">{audio ? `MP3 conversion uses your device. No account or API key needed.` : `MP4 with video and audio at the available quality.`} Download videos you have permission to save, up to 10 minutes and 300 MB.</p>
+    <p className="downloader-note">{audio ? `Your device converts the audio. Samplecut can supply a backup MP3 if needed.` : `MP4 with video and audio at the available quality.`} Download videos you have permission to save, up to 10 minutes and 300 MB.</p>
   </section>;
 }

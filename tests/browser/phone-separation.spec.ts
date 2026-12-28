@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { song } from './fixtures';
+import { videoLookupFixture, VIDEO_SOURCE } from './video-fixture';
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/145.0.0.0 Mobile Safari/537.36' });
 
@@ -88,4 +89,59 @@ test('a small memory budget rejects oversized audio before decode', async ({ pag
   await page.getByLabel('Choose audio file').setInputFiles(song(575, 8000));
   await page.getByRole('button', { name: 'Remove vocals' }).click();
   await expect(page.getByRole('alert')).toContainText('memory');
+});
+
+test('mobile MP3 recovers from a service outage via the desktop lookup without sending audio to a second origin', async ({ page }) => {
+  await videoLookupFixture(page);
+  let calls = 0;
+  await page.route('**/api/youtube/thumbnail?*', route => route.fulfill({ status: 404 }));
+  await page.route('**/api/youtube/import', route => {
+    expect(new URL(route.request().url()).origin).toBe(new URL(page.url()).origin);
+    if (++calls === 1) return route.fulfill({ status: 503, json: { error: 'Service unavailable.' } });
+    expect(route.request().postDataJSON()).toMatchObject({ ...VIDEO_SOURCE, browserRetry: true });
+    return route.fulfill({ path: 'tests/fixtures/video.mp4', contentType: 'video/mp4' });
+  });
+  await page.goto('/#vocals');
+  await expect(page.getByLabel('Extra isolation')).toBeChecked();
+  await page.getByLabel('Extra isolation').uncheck();
+  await page.getByRole('button', { name: 'YouTube link' }).click();
+  await page.getByLabel('YouTube video link').fill('https://music.youtube.com/watch?v=jNQXAC9IVRw&si=abc');
+  for (const label of ['Download MP3', 'Save MP3 again']) {
+    const saving = page.waitForEvent('download', { timeout: 25000 });
+    await page.getByRole('button', { name: label, exact: true }).click();
+    expect((await saving).suggestedFilename()).toBe('YouTube audio.mp3');
+  }
+  expect(calls).toBe(2);
+});
+
+test('mobile respects throttling without another request', async ({ page }) => {
+  let calls = 0;
+  await page.route('**/api/youtube/thumbnail?*', route => route.fulfill({ status: 404 }));
+  await page.route('**/api/youtube/import', route => {
+    calls++;
+    return route.fulfill({ status: 429, json: { error: 'Busy.' }, headers: { 'Retry-After': '45' } });
+  });
+  await page.route('https://prexzyapis.com/**', route => { calls++; return route.abort(); });
+  await page.goto('/#yt-mp3');
+  await page.getByLabel('YouTube video link').fill('https://youtu.be/jNQXAC9IVRw');
+  await page.getByRole('button', { name: 'Download MP3', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('45 seconds');
+  expect(calls).toBe(1);
+});
+
+test('Android with no compatible decoder downloads a backup MP3 without retrying conversion', async ({ page }) => {
+  await page.addInitScript(() => { OfflineAudioContext.prototype.decodeAudioData = () => { throw Error('Unsupported codec'); }; });
+  let count = 0;
+  await page.route('**/api/youtube/thumbnail?*', route => route.fulfill({ status: 404 }));
+  await page.route('**/api/youtube/import', route => {
+    if (++count === 1) return route.fulfill({ path: 'tests/fixtures/video.mp4', contentType: 'video/mp4' });
+    expect(route.request().postDataJSON().conversionFailed).toBe(true);
+    return route.fulfill({ path: 'tests/fixtures/tone.mp3', headers: { 'Content-Type': 'audio/mpeg', 'X-Audio-Duration': '2', 'X-Audio-Title': 'Backup' } });
+  });
+  await page.goto('/#yt-mp3');
+  await page.getByLabel('YouTube video link').fill('https://youtu.be/jNQXAC9IVRw');
+  const downloading = page.waitForEvent('download', { timeout: 15000 });
+  await page.getByRole('button', { name: 'Download MP3', exact: true }).click();
+  expect((await downloading).suggestedFilename()).toBe('Backup.mp3');
+  expect(count).toBe(2);
 });

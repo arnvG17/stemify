@@ -16,6 +16,7 @@ export function YouTubeImport({ tool, onImport, disabled = false, compact = fals
   const thumbnail = youtubeThumbnail(url);
   const [missingThumbnail, setMissingThumbnail] = useState(false);
   useEffect(() => setMissingThumbnail(false), [thumbnail]);
+  const [downloadReady, setDownloadReady] = useState<File>();
   const [action, setAction] = useState<'import' | 'download'>('import');
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; controller.current?.abort(); }; }, []);
   useEffect(() => {
@@ -32,7 +33,8 @@ export function YouTubeImport({ tool, onImport, disabled = false, compact = fals
     const cancellation = new AbortController(); controller.current = cancellation;
     setAction(nextAction); setBusy(true); setError(''); setStatus(cached.current?.url === video ? 'Opening your audio…' : 'Finding available audio…'); setProgress(undefined);
     try {
-      let file = cached.current?.url === video ? cached.current.file : await importYoutubeAudio(video, cancellation.signal, value => { if (mounted.current && !cancellation.signal.aborted) setProgress(value); }, () => { if (mounted.current && !cancellation.signal.aborted) setStatus('Downloading audio.'); }, () => { if (mounted.current && !cancellation.signal.aborted) setStatus('Converting to MP3 on your device.'); });
+      let file = cached.current?.url === video ? cached.current.file : await importYoutubeAudio(video, cancellation.signal, value => { if (mounted.current && !cancellation.signal.aborted) setProgress(value); }, () => { if (mounted.current && !cancellation.signal.aborted) setStatus('Downloading audio.'); }, () => { if (mounted.current && !cancellation.signal.aborted) setStatus('Converting to MP3 on your device.'); },
+        (service: string) => { if (mounted.current && !cancellation.signal.aborted) setStatus('Trying ' + service + '…'); });
       if (cancellation.signal.aborted || !mounted.current) return;
       let covered = cached.current?.url === video && cached.current.covered;
       cached.current = { url: video, file, covered };
@@ -44,9 +46,9 @@ export function YouTubeImport({ tool, onImport, disabled = false, compact = fals
         }
         if (cancellation.signal.aborted || !mounted.current) return;
         cached.current = { url: video, file, covered };
-        downloadSource(file); setStatus(`Downloaded ${file.name}${covered ? ' with cover art' : ''}. You can also import it into a tool.`);
+        setDownloadReady(file); downloadSource(file); setStatus(`${file.name} is ready${covered ? ' with cover art' : ''}.`);
       }
-      else { onImport(file); if (mounted.current) { setStatus(`Imported ${file.name}`); setUrl(''); } }
+      else { onImport(file); if (mounted.current) { setStatus(`Imported ${file.name}`); setDownloadReady(undefined); setUrl(''); } }
     } catch (error) { if (mounted.current && !cancellation.signal.aborted) { setError((error as Error).message); setStatus(''); } }
     finally { if (mounted.current && controller.current === cancellation) { setBusy(false); controller.current = undefined; } }
   };
@@ -56,7 +58,7 @@ export function YouTubeImport({ tool, onImport, disabled = false, compact = fals
     {showForm && <div className="youtube-body" id={panelId}>
       <form className="youtube-import-form" onSubmit={event => { event.preventDefault(); void importVideo(); }}>
         <label htmlFor={`youtube-${tool}`}>YouTube video link</label>
-        <input id={`youtube-${tool}`} type="url" inputMode="url" enterKeyHint="go" autoCapitalize="none" autoCorrect="off" spellCheck={false} required placeholder="https://www.youtube.com/watch?v=…" value={url} disabled={busy || disabled} onChange={event => { cached.current = undefined; setUrl(event.target.value); setError(''); }} />
+        <input id={`youtube-${tool}`} type="url" inputMode="url" enterKeyHint="go" autoCapitalize="none" autoCorrect="off" spellCheck={false} required placeholder="https://www.youtube.com/watch?v=…" value={url} disabled={busy || disabled} onChange={event => { cached.current = undefined; setDownloadReady(undefined); setUrl(event.target.value); setError(''); }} />
         <div className="youtube-import-actions">
           <button className="primary-button" type="submit" disabled={disabled || busy || !url.trim()}>{busy && action === 'import' ? <LoadingSpinner size={14} /> : <Play size={14} />}Import audio</button>
           <button className="secondary-button youtube-download" type="button" disabled={disabled || busy || !url.trim()} onClick={() => void importVideo('download')}>{busy && action === 'download' ? <LoadingSpinner size={14} /> : <Download size={14} />}Download MP3</button>
@@ -66,6 +68,7 @@ export function YouTubeImport({ tool, onImport, disabled = false, compact = fals
       {thumbnail && !missingThumbnail && <figure className="downloader-thumbnail"><img src={thumbnail} alt="YouTube video thumbnail" width="480" height="360" onError={() => setMissingThumbnail(true)} /><figcaption><strong>Your YouTube audio</strong><span>The thumbnail is added as cover art when you download the MP3.</span></figcaption></figure>}
       {busy && <LoadingProgress className="youtube-progress" label={action === 'download' ? 'Download progress' : 'YouTube import progress'} value={progress} />}
       {status && <p className="youtube-status" role="status">{status}</p>}
+      {downloadReady && !busy && <button className="secondary-button" type="button" onClick={() => downloadSource(downloadReady)}>Save MP3 again</button>}
       {error && <p className="youtube-error" role="alert">{error}</p>}
       <p className="micro-copy">No account or API key. Use videos you have permission to save, up to 10 minutes.</p>
     </div>}

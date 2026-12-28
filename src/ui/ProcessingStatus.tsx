@@ -24,7 +24,7 @@ export function ProcessingStatus({ operation, stage, progress, etaSeconds, tool,
     stage === 'loading' || stage === 'initializing' || stage === 'verifying' ? 'Preparing separation' :
     stage === 'reconstructing' ? 'Finishing your tracks' : separating ? (tool === 'vocals' ? 'Separating vocals & music' : 'Separating your song') :
     operation === 'analysing' ? 'Finding BPM & key' : operation === 'preview' ? 'Preparing your preview' : 'Preparing your download';
-  const fraction = ['processing', 'downloading', 'encoding', 'uploading'].includes(stage || '') && Number.isFinite(progress) ? Math.max(0, Math.min(1, progress)) : undefined;
+  const fraction = (stage === 'reconstructing' && progress > 0 || ['processing', 'downloading', 'encoding', 'uploading'].includes(stage || '')) && Number.isFinite(progress) ? Math.max(0, Math.min(1, progress)) : undefined;
   return <section className="operation-card separation-status" role="status" aria-label="Processing status">
     <div className="separation-status-wave" aria-hidden="true">{Array.from({ length: 17 }, (_, index) =>
       <i key={index} style={{ '--bar': index, '--height': `${18 + 34 * Math.sin((index + 1) * .8) ** 2}px` } as CSSProperties} />)}</div>

@@ -125,3 +125,9 @@ Use Node.js 22.23 or newer. Authenticate with `npx cf auth login`, then `npm run
 ## Resource transparency update
 
 How it works now lists 21 verified upstream GitHub projects, their roles, the pinned Hugging Face model source and verification details. The help dialog explains the GPU/CPU processing flow and local file handling. Header and footer entry points are available on desktop and mobile, with a prominent jump button to the resource list. The production build and 12 existing browser checks passed. The processing-worker asset is unchanged from the audio-validated deployment above.
+
+## YouTube audio fallback
+
+The current mobile route starts with the site's own import endpoint. It tries available compatible streams and prefers audio-only formats. If the primary service is temporarily down, the Worker can request a full MP3 from [Samplecut](https://samplecut.app/developers) with the normalized public link. Samplecut now requires the `SAMPLECUT_API_KEY` Worker secret. Both sites use the same Worker. Keep the value out of Vite variables, configuration files and build output. If a phone cannot decode a returned video container, it can request an MP3 instead. Local separation never sends the uploaded recording to Samplecut.
+
+A network or service outage can trigger one browser lookup as a final fallback. A browser retry skips the Worker backup to avoid duplicate Samplecut requests. Rate limits, refusals and size or duration errors stop processing. If a browser blocks automatic saving, the user can save the completed MP3 again without retrieving it a second time.

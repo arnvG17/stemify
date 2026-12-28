@@ -33,7 +33,7 @@ test('separation has an accessible waveform loader with real progress, a timer a
   await expect(loader).toContainText('25%');
   await expect(loader.getByRole('progressbar', { name: 'Processing progress' })).toHaveAttribute('value', '0.25');
   await expect(loader).not.toContainText('SHA-256');
-  await expect(loader).toContainText('About 2 min left');
+  await expect(loader).toContainText('About 1:30 left');
   await expect(loader.locator('.separation-status-bottom')).toContainText('0:01', { timeout: 4000 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(loader.locator('.separation-status-wave i').first()).toHaveCSS('animation-name', 'none');
@@ -62,4 +62,30 @@ test('mobile MP3 needs only the same-origin endpoint, even with external lookup 
   const { parseFile } = await import('music-metadata');
   expect((await parseFile((await file.path())!)).format.duration).toBeGreaterThan(0);
   expect(external).toEqual([]);
+});
+
+test('a failed model download keeps the song and closes the worker', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'deviceMemory', { value: 2 });
+    Object.defineProperty(navigator, 'gpu', { get() { throw Error('GPU discovery is not allowed'); } });
+  });
+  await page.route('**/__models/**', route => route.fulfill({ status: 404 }));
+  await page.route('https://huggingface.co/**', route => route.fulfill({ status: 503, headers: { 'Access-Control-Allow-Origin': '*' } }));
+  await page.goto('/#vocals');
+  await page.getByLabel('Choose audio file').setInputFiles(song(2));
+  await page.getByRole('button', { name: 'Remove vocals' }).click();
+  await expect(page.getByRole('alert')).toContainText('Model download unavailable', { timeout: 18000 });
+  await expect(page.locator('.uploaded-audio')).toContainText('Studio song.wav');
+  await expect(page.getByRole('button', { name: 'Remove vocals' })).toBeEnabled();
+});
+
+test('a small memory budget rejects oversized audio before decode', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'deviceMemory', { value: 2 });
+    OfflineAudioContext.prototype.decodeAudioData = () => { throw Error('Unexpected decode'); };
+  });
+  await page.goto('/#vocals');
+  await page.getByLabel('Choose audio file').setInputFiles(song(575, 8000));
+  await page.getByRole('button', { name: 'Remove vocals' }).click();
+  await expect(page.getByRole('alert')).toContainText('memory');
 });

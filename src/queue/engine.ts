@@ -1,5 +1,5 @@
 import { DEFAULT_SETTINGS, MAX_FILE_BYTES, MAX_RESULT_BYTES, type VocalModel, type Analysis, type AudioResult, type ExportFormat, type MixState, type Operation, type Settings, type Stage, type Tool, type WorkerCommand, type WorkerEvent } from '../core/types';
-import { analysisExcerpt, decode } from '../core/decode';
+import { analysisExcerpt, decode, readMetadata, type SongInfo } from '../core/decode';
 import { settingsForTool } from '../core/settings';
 import { clearDownloadUrls, exportAudio, exportName, prepareDownload, type DownloadTarget } from '../export/download';
 import { effectiveGains, initialMix } from '../export/mix';
@@ -7,11 +7,16 @@ import { inspectDevice, interruptedRun, markRun, planDevice, type DeviceCapabili
 import { GpuInferenceError, MemoryPressureError, isMemoryPressure } from '../inference/errors';
 import { withDeadline } from '../core/deadline';
 
+import { clearOldSections, checkpointKey, dropCheckpoint, phoneChoice, rememberSpeed } from '../core/phone';
+import * as server from './phone-server';
+
+class TooSlow extends Error {}
 interface Snapshot {
   vocalModel: VocalModel; file?: File; tool: Tool; settings: Settings; analysis?: Analysis; result?: AudioResult;
   revision: number; heardRevision: number | null; mix: MixState; dirty: boolean;
   operation: Operation | null; stage?: Stage; etaSeconds?: number; progress: number; detail: string; error: string;
-  devicePlan?: DevicePlan;
+  devicePlan?: DevicePlan; started?: number; remote?: server.Ready; serverBusy?: boolean; consent?: string; fallback?: string;
+  etaAt?: number;
 }
 const emptyMix = (): MixState => ({ volumes: [], muted: [], solo: null });
 const aborted = () => new DOMException('Operation cancelled.', 'AbortError');
@@ -28,6 +33,8 @@ export class ProcessingEngine {
   private timer?: ReturnType<typeof setTimeout>;
   private idle?: ReturnType<typeof setTimeout>;
   private outputAbort?: AbortController;
+  private ask?: (value: boolean) => void;
+  private activeJob?: string;
   private capabilities?: DeviceCapabilities;
   private recovering = interruptedRun();
   constructor(tool: Tool = 'stems') {
@@ -50,38 +57,47 @@ export class ProcessingEngine {
   };
   private check(token: number) { if (token !== this.generation) throw aborted(); }
   private stop() {
+    this.ask?.(false); this.ask = undefined;
+    if (this.activeJob) server.revoke(this.activeJob);
+    this.activeJob = undefined;
+    if (this.snapshot.remote) server.revoke(this.snapshot.remote.key);
+    this.emit({ remote: undefined, consent: undefined, serverBusy: false, fallback: undefined });
     markRun(false);
     this.generation++; clearTimeout(this.timer); clearTimeout(this.idle); this.timer = undefined;
     this.worker?.terminate(); this.worker = undefined;
     const pending = this.pending; this.pending = undefined; pending?.reject(aborted());
     this.outputAbort?.abort(); this.outputAbort = undefined;
   }
-  cancel = () => { this.stop(); this.emit({ operation: null, progress: 0, detail: 'Cancelled. You can try again.' }); };
+  cancel = () => { this.stop(); dropCheckpoint(); this.emit({ operation: null, progress: 0, detail: 'Cancelled. You can try again.' }); };
   release = () => { if (!this.pending) { this.worker?.terminate(); this.worker = undefined; clearTimeout(this.idle); } };
-  private begin(operation: Operation) { this.stop(); this.emit({ operation, stage: undefined, etaSeconds: undefined, error: '', progress: 0, detail: '' }); return this.generation; }
+  private begin(operation: Operation) { this.stop(); this.emit({ operation, started: Date.now(), stage: undefined, etaSeconds: undefined, error: '', progress: 0, detail: '' }); return this.generation; }
   private fail(error: unknown, token: number) {
     if (token === this.generation) {
       const memoryPressure = error instanceof MemoryPressureError || isMemoryPressure(error);
       if (memoryPressure) this.recovering = true;
+      if (this.snapshot.tool === 'vocals' && !memoryPressure && !this.snapshot.serverBusy) dropCheckpoint();
       markRun(memoryPressure); this.release();
-      this.emit({ operation: null, progress: 0,
+      this.emit({ operation: null, serverBusy: false, consent: undefined, progress: 0,
         ...(memoryPressure && this.capabilities ? { devicePlan: planDevice(this.capabilities, this.capabilities.mobile ? 'auto' : this.snapshot.settings.backend, true, this.snapshot.tool, this.snapshot.vocalModel) } : {}),
-        error: memoryPressure ? 'This device ran out of memory. Try a clip of 15 seconds or less; waiting longer cannot fix a memory limit.' : error instanceof Error ? error.message : String(error) });
+        error: memoryPressure && this.snapshot.devicePlan?.compactVocalModel
+          ? 'This phone ran out of memory. Close other tabs and retry with Automatic or a shorter recording.'
+          : memoryPressure ? 'This device ran out of memory. Try a clip of 15 seconds or less; waiting longer cannot fix a memory limit.' : error instanceof Error ? error.message : String(error) });
     }
   }
-  clear = () => {
+  clear = (keepSections = false) => {
+    if (!keepSections) dropCheckpoint();
     this.stop(); this.decoded = undefined; clearDownloadUrls();
     this.emit({ file: undefined, result: undefined, analysis: undefined, settings: settingsForTool(this.snapshot.tool, { ...DEFAULT_SETTINGS, backend: this.snapshot.settings.backend }), mix: emptyMix(), revision: this.snapshot.revision + 1, heardRevision: null, dirty: false, operation: null, error: '', detail: '' });
   };
   async load(file: File) {
-    this.clear();
+    this.clear(this.recovering);
     if (!file.size || file.size > MAX_FILE_BYTES) { this.emit({ error: !file.size ? 'This file is empty. Choose an audio recording.' : 'Files must be smaller than 300 MiB.' }); return; }
     this.emit({ file, settings: { ...settingsForTool(this.snapshot.tool, this.snapshot.settings), bpmDetected: false } });
     if (this.snapshot.tool === 'tempo') await this.prepareTempo();
   }
   async setTool(tool: Tool) {
     if (tool === this.snapshot.tool) return;
-    this.stop(); this.decoded = undefined; clearDownloadUrls();
+    this.stop(); dropCheckpoint(); this.decoded = undefined; clearDownloadUrls();
     this.capabilities = undefined;
     this.emit({ tool, devicePlan: undefined, settings: settingsForTool(tool, this.snapshot.settings), result: undefined, mix: emptyMix(), dirty: false, revision: this.snapshot.revision + 1, heardRevision: null, operation: null, error: '', detail: '' });
     if (tool === 'tempo' && this.snapshot.file) await this.prepareTempo();
@@ -137,7 +153,25 @@ export class ProcessingEngine {
       this.pending = { id: command.id, reject: reason => { clearTimeout(watchdog); reject(reason); } };
       worker.onmessage = ({ data }: MessageEvent<WorkerEvent>) => {
         if (token !== this.generation || data.id !== this.pending?.id) return;
-        if (data.type === 'progress') { watch(data.stage); this.emit({ stage: data.stage, etaSeconds: data.etaSeconds, progress: data.progress, detail: data.detail }); return; }
+        if (data.type === 'progress') {
+          watch(data.stage);
+          if (command.type === 'run' && command.vocalModel && data.secondsPerSecond) {
+            rememberSpeed(command.vocalModel, data.secondsPerSecond);
+            // Complete the first useful pass if it can still meet the budget.
+            // Only abandon a session if even that lighter result is too slow.
+            const localSeconds = command.vocalModel === 'blend' && data.etaSeconds
+              ? data.etaSeconds * (1 - 2 * data.progress) / (3 - 2 * data.progress) : data.etaSeconds;
+            if (server.enabled() && command.targetMs && localSeconds && Date.now() + localSeconds * 1000 > command.targetMs && data.progress < .45) {
+              clearTimeout(watchdog); this.pending = undefined; this.release();
+              reject(new TooSlow('Measured separation speed is too slow for this song.')); return;
+            }
+          }
+          const preparing = data.stage !== 'processing' && data.stage !== 'reconstructing';
+          const preserve = preparing && this.snapshot.stage !== 'processing' && !data.etaSeconds;
+          this.emit({ stage: data.stage, etaAt: preserve ? this.snapshot.etaAt : Date.now(),
+            etaSeconds: preserve ? this.snapshot.etaSeconds : data.etaSeconds, progress: data.progress, detail: data.detail });
+          return;
+        }
         clearTimeout(watchdog);
         this.pending = undefined;
         // Separation's runtime heap must be gone before the player copies PCM.
@@ -191,16 +225,73 @@ export class ProcessingEngine {
     if (event.type !== 'result') throw new Error('Audio processing did not finish.');
     return { id: event.id, name, tracks: event.tracks, sampleRate: event.sampleRate, duration: event.tracks[0].channels[0].length / event.sampleRate, metrics: event.metrics };
   }
+  answer = (allow: boolean) => { this.ask?.(allow); this.ask = undefined; };
+  private serverProgress(token: number): server.Update {
+    return (stage, progress, etaSeconds) => {
+      this.check(token);
+      this.emit({ stage, progress, etaSeconds, etaAt: Date.now() });
+    };
+  }
+  private async follow(job: server.Pending, token: number, signal: AbortSignal) {
+    this.activeJob = job.key;
+    try {
+      this.emit({ started: job.started, serverBusy: true, stage: 'processing', progress: 0, etaSeconds: undefined });
+      const remote = await server.follow(job, signal, this.serverProgress(token));
+      this.check(token);
+      this.activeJob = undefined;
+      dropCheckpoint();
+      this.emit({ operation: null, serverBusy: false, remote, dirty: true, progress: 1 });
+    } catch (error) {
+      if (token === this.generation) { server.revoke(job.key); this.activeJob = undefined; }
+      throw error;
+    }
+  }
+  resume = async () => {
+    void clearOldSections();
+    if (this.snapshot.tool !== 'vocals' || this.snapshot.operation || this.snapshot.file) return;
+    const job = server.pendingJob();
+    if (!job) return;
+    const token = this.begin('separating');
+    this.outputAbort = new AbortController();
+    try { await this.follow(job, token, this.outputAbort.signal); }
+    catch (error) { this.fail(error, token); }
+  };
+  private async offer(file: File, info: SongInfo, reason: string, token: number) {
+    this.check(token);
+    markRun(false);
+    const { signal } = this.outputAbort = new AbortController();
+    this.emit({ stage: 'checking', progress: 0, etaSeconds: undefined });
+    try {
+      if (!await server.available(info.duration, file.size, signal)) return false;
+      this.check(token);
+      if (!server.permitted()) {
+        const allow = await new Promise<boolean>(resolve => { this.ask = resolve; this.emit({ consent: reason }); });
+        this.check(token); this.emit({ consent: undefined });
+        if (!allow) return false;
+        server.allowServer(true);
+      }
+      this.emit({ serverBusy: true, stage: 'initializing' });
+      const job = await server.upload(file, info.duration, this.snapshot.started!, signal, this.serverProgress(token));
+      this.check(token);
+      await this.follow(job, token, signal);
+      return true;
+    } catch (error) {
+      this.check(token);
+      this.emit({ serverBusy: false, fallback: (error instanceof Error ? error.message : 'Server unavailable.') });
+      return false;
+    }
+  }
   async separate() {
     const { file, tool, settings } = this.snapshot; if (!file || tool === 'tempo') return;
     const token = this.begin('separating');
     this.decoded = undefined; this.emit({ result: undefined, mix: emptyMix(), detail: 'Reading your audio…' });
+    let info: SongInfo | undefined, targetMs: number | undefined;
     const runAttempt = async (plan: DevicePlan) => {
       this.check(token);
       if (!plan.allowed) throw new Error(plan.reason);
       markRun(true);
-      this.emit({ stage: 'decoding' });
-      const decoding = decode(file, plan.compactVocalModel ? 'mobile-vocals' : true, plan);
+      this.emit({ stage: 'decoding', serverBusy: false, progress: 0 });
+      const decoding = info ? decode(file, 'mobile-vocals', plan, info) : decode(file, true, plan);
       const audio = await (plan.capabilities.mobile ? withDeadline(decoding, 45_000, 'This browser stopped responding while reading the audio. Try a local WAV or MP3 file.') : decoding);
       this.check(token);
       if (audio.channels[0].length * 8 * (tool === 'stems' ? 4 : 2) > Math.min(MAX_RESULT_BYTES, plan.maxResultBytes)) throw new Error('This result exceeds this device\'s audio memory budget. Choose a shorter song.');
@@ -208,19 +299,58 @@ export class ProcessingEngine {
       const event = await this.request({ type: 'run', id: crypto.randomUUID(), tool, channels: audio.channels, sampleRate: audio.sampleRate,
         settings: { ...settingsForTool(tool, settings), backend: plan.backend, lowMemory: plan.lowMemory },
         vocalModel: plan.compactVocalModel,
+        ...(plan.compactVocalModel ? { checkpoint: checkpointKey(), targetMs, automatic: this.snapshot.vocalModel === 'auto' } : {}),
         ...(plan.capabilities.mobile ? { mobile: true } : {}) }, token);
       this.check(token); const raw = this.resultFrom(event, file.name);
       const order = tool === 'stems' ? ['Vocals', 'Drums', 'Bass', 'Other'] : ['Vocals', 'Instrumental'];
       const result = { ...raw, tracks: [...raw.tracks].sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name)) };
+      if (plan.compactVocalModel) {
+        dropCheckpoint();
+        if (result.metrics.segments >= 3 && result.metrics.inferenceMs > 0 && !result.metrics.restoredSegments && !this.recovering && !this.snapshot.fallback) {
+          const completed = result.metrics.profile === 'umxhq-mobile-vocals-clean-v1' ? 'open-unmix-clean' : plan.compactVocalModel;
+          rememberSpeed(completed, result.metrics.inferenceMs / 1000 / result.duration);
+        }
+      }
       this.recovering = false;
       this.emit({ devicePlan: { ...plan, recovering: false }, result, mix: initialMix(result.tracks, tool), dirty: true, operation: null, progress: 1, detail: '' });
       markRun(false);
     };
     const run = async () => {
-      const plan = await this.inspectDevice(); this.check(token);
+      let plan = await this.inspectDevice(); this.check(token);
+      if (plan.compactVocalModel && plan.capabilities.mobile && tool === 'vocals') {
+        this.emit({ stage: 'checking' });
+        info = await withDeadline(readMetadata(file), 15000, 'Could not read the song length. Try an MP3 or WAV.');
+        this.check(token);
+        const choice = phoneChoice(plan.capabilities, info, this.snapshot.vocalModel, this.recovering);
+        const automatic = this.snapshot.vocalModel === 'auto';
+        if (choice.reason && automatic && server.enabled()) {
+          if (await this.offer(file, info, choice.reason, token)) return;
+          this.check(token);
+        } else if (automatic && (server.enabled() || choice.model === 'blend')) targetMs = this.snapshot.started! + choice.target * 1000;
+        if (!choice.allowed) throw new Error([choice.reason, this.snapshot.fallback, 'Try a shorter song or a lighter model on this device.'].filter(Boolean).join(' '));
+        plan = planDevice(plan.capabilities, 'wasm', this.recovering, tool, choice.model);
+        this.emit({ devicePlan: plan, etaSeconds: choice.estimate, etaAt: Date.now() });
+      }
       this.emit({ detail: `${plan.label} · ${plan.backend === 'webgpu' ? 'GPU' : 'CPU'} · Reading your audio…` });
       try { await runAttempt(plan); }
       catch (error) {
+        if (info && plan.compactVocalModel === 'blend' && this.snapshot.vocalModel === 'auto'
+          && this.snapshot.stage !== 'decoding' && !(error instanceof TooSlow) && !(error instanceof MemoryPressureError)) {
+          this.check(token); this.release();
+          const light = planDevice(plan.capabilities, 'wasm', this.recovering, tool, 'open-unmix-clean');
+          this.emit({ devicePlan: light, fallback: 'The second model could not finish.' });
+          targetMs = undefined;
+          await runAttempt(light);
+          return;
+        }
+        if (error instanceof TooSlow && info) {
+          if (await this.offer(file, info, error.message, token)) return;
+          if (plan.compactVocalModel === 'blend') plan = planDevice(plan.capabilities, 'wasm', false, tool, 'open-unmix-clean');
+          this.check(token); targetMs = undefined;
+          this.emit({ devicePlan: plan });
+          await runAttempt(plan);
+          return;
+        }
         if (!(error instanceof GpuInferenceError) || settings.backend !== 'auto' || plan.backend !== 'webgpu') throw error;
         this.check(token); this.release();
         const fallback = planDevice(plan.capabilities, 'wasm', this.recovering, tool);

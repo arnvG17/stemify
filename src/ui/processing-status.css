@@ -10,3 +10,10 @@
 .separation-status progress { margin-top: 16px; }
 @keyframes separation-pulse { 0%, 100% { transform: scaleY(.35); opacity: .5; } 50% { transform: scaleY(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .separation-status-wave i { animation: none; transform: none; opacity: .8; } }
+
+.server-tracks { padding: 18px; width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; text-align: left; }
+.server-tracks p { font-size: 14px; line-height: 1.45; margin: 10px 0; }
+.server-tracks audio { width: 100%; margin: 12px 0; }
+.server-tracks > div { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.server-tracks > div button:first-child { margin-right: auto; }
+.server-tracks [aria-pressed=true] { color: var(--green); text-decoration: underline; }

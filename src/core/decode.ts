@@ -12,7 +12,7 @@ export async function analysisExcerpt(channels: Float32Array[], sampleRate: numb
   const rendered = await context.startRendering();
   return channels.map((_, i) => rendered.getChannelData(i).slice());
 }
-export async function decode(file: File, mode: boolean | 'mobile-vocals' = true, limits?: { maxDuration: number; maxFileBytes: number }): Promise<{ channels: Float32Array[]; sampleRate: number; sourceRate: number; duration: number }> {
+export async function readMetadata(file: File, limits?: { maxDuration: number; maxFileBytes: number }) {
   if (file.size === 0) throw new Error('This file is empty. Choose an audio recording.');
   if (file.size > MAX_FILE_BYTES) throw new Error('Files must be smaller than 300 MiB.');
   if (limits && file.size > limits.maxFileBytes) throw new Error(`This device's processing mode allows files up to ${Math.round(limits.maxFileBytes / 1024 ** 2)} MiB. Choose a smaller recording.`);
@@ -21,7 +21,7 @@ export async function decode(file: File, mode: boolean | 'mobile-vocals' = true,
   try {
     const { format } = await parseBlob(file, { skipCovers: true });
     duration = format.duration; sourceRate = format.sampleRate || 44100; count = format.numberOfChannels || 2;
-    if (!duration || !Number.isFinite(duration)) throw new Error('Cannot establish a safe audio duration. Try a WAV or MP3 file.');
+    if (!duration || duration < 0 || !Number.isFinite(duration)) throw new Error('Cannot establish a safe audio duration. Try a WAV or MP3 file.');
   } catch (error) { throw new Error(`Could not read audio metadata. ${error instanceof Error ? error.message : 'Try WAV, MP3 or FLAC.'}`); }
   // MP3 metadata may include a few encoder-padding frames. Enforce the exact
   // duration again after gapless decoding, without rejecting an exact 10:00 song.
@@ -29,6 +29,11 @@ export async function decode(file: File, mode: boolean | 'mobile-vocals' = true,
   if (duration > maxDuration + 0.1) throw new Error(`This device's processing mode allows clips up to ${maxDuration} seconds to reduce memory use. Choose a shorter clip. Your recording has not been trimmed.`);
   if (count > 2) throw new Error('Choose a mono or stereo file. Multichannel input is not supported yet.');
   if (sourceRate < 8000 || sourceRate > 192000) throw new Error('Choose audio with a sample rate between 8 and 192 kHz.');
+  return { duration, sourceRate, count, maxDuration, bytes: file.size };
+}
+export type SongInfo = Awaited<ReturnType<typeof readMetadata>>;
+export async function decode(file: File, mode: boolean | 'mobile-vocals' = true, limits?: { maxDuration: number; maxFileBytes: number }, info?: SongInfo) {
+  const { duration, sourceRate, maxDuration } = info ?? await readMetadata(file, limits);
   const mobileVocals = mode === 'mobile-vocals';
   const rate = mobileVocals ? MOBILE_VOCAL_SAMPLE_RATE : mode ? 44100 : sourceRate;
   if (duration * rate * 2 * 4 > 1024 ** 3) throw new Error('This decoded file exceeds the audio memory budget. Choose a shorter recording.');

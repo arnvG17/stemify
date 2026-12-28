@@ -13,6 +13,7 @@ export interface DevicePlan {
 const MiB = 1024 ** 2;
 const MARKER = 'stemify-processing-incomplete-v1';
 const vocalReason: Record<CompactVocalModel, string> = {
+  blend: 'Open-Unmix and Spleeter run in two passes to reduce leakage in both tracks.',
   'open-unmix': 'Open-Unmix uses 22.05 kHz audio to reduce memory use.',
   'open-unmix-clean': 'Open-Unmix favours confident estimates to reduce spill in both tracks.',
   'open-unmix-strong': 'Open-Unmix applies more vocal reduction with the same memory settings. Some instruments may be quieter.',
@@ -32,7 +33,7 @@ export function markRun(active: boolean) {
 function compactVocalModel(tool: Tool, mobile: boolean, model: VocalModel): CompactVocalModel | undefined {
   if (!mobile || tool !== 'vocals') return;
   if (model !== 'auto') return model;
-  return 'open-unmix';
+  return 'open-unmix-clean';
 }
 
 /** Device signals choose the engine and memory-retention settings, not clip length. */
@@ -90,5 +91,5 @@ export function inspectDevice(tool: Tool = 'stems', model: VocalModel = 'auto'):
 export function isMobileDevice() {
   return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
     navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1 ||
-    navigator.maxTouchPoints > 0 && globalThis.matchMedia?.('(pointer: coarse)').matches === true;
+    (navigator as Navigator & { userAgentData?: { mobile: boolean } }).userAgentData?.mobile === true;
 }

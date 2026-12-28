@@ -9,16 +9,20 @@ const [song, youtube] = process.argv.slice(2);
 if (!song) throw new Error('Supply a local MP3 containing vocals and music.');
 const base = process.env.AUDIO_LAB_BASE_URL || 'http://127.0.0.1:5173/';
 const selected = process.env.STEMIFY_VOCAL_TEST_MODEL || 'auto';
-const profile = { auto: 'umxhq-mobile-vocals-v1', 'open-unmix-clean': 'umxhq-mobile-vocals-clean-v1', 'open-unmix-strong': 'umxhq-mobile-vocals-strong-v1', mdx23c: 'mdx23c-vocals-v1' }[selected];
+const profile = { blend: 'blend-mobile-v1', auto: 'umxhq-mobile-vocals-clean-v1', 'open-unmix-clean': 'umxhq-mobile-vocals-clean-v1', 'open-unmix-strong': 'umxhq-mobile-vocals-strong-v1', mdx23c: 'mdx23c-vocals-v1' }[selected];
 if (!profile) throw new Error('Unknown compact model selection.');
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 try {
   const { defaultBrowserType: _browserType, ...device } = devices['Pixel 7'];
   const context = await browser.newContext({ ...device, acceptDownloads: true });
-  await context.addInitScript(() => {
-    Object.defineProperty(navigator, 'deviceMemory', { value: 2 });
+  await context.addInitScript(({ memory, silent }) => {
+    Object.defineProperty(navigator, 'deviceMemory', { value: memory });
     let gpuProbes = 0;
     Object.defineProperty(navigator, 'gpu', { get: () => { gpuProbes++; return undefined; } });
+    const Context = window.AudioContext;
+    window.AudioContext = class extends Context {
+      constructor(options) { super(silent ? { ...options, sinkId: { type: 'none' } } : options); window.playContext = this; }
+    };
     const decode = OfflineAudioContext.prototype.decodeAudioData;
     let decoded;
     OfflineAudioContext.prototype.decodeAudioData = async function (buffer) {
@@ -31,7 +35,7 @@ try {
       return audio;
     };
     window.vocalDiagnostics = () => ({ decoded, gpuProbes });
-  });
+  }, { memory: selected === 'blend' ? 8 : 2, silent: process.env.STEMIFY_SILENT_OUTPUT === '1' });
 
   const page = await context.newPage(), errors = [], requests = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -63,11 +67,16 @@ try {
     const { decoded, gpuProbes } = await page.evaluate(() => window.vocalDiagnostics());
     const metrics = JSON.parse(await page.locator('.mixer-card').getAttribute('data-metrics'));
     assert.equal(metrics.profile, profile);
+    if (process.env.STEMIFY_RELOAD_TEST && label === 'Local MP3') assert(metrics.restoredSegments > 0, 'No sections were restored.');
     assert.equal(gpuProbes, 0);
     assert.equal(decoded.rate, 22050);
     assert.equal(Number(await page.locator('.mixer-card').getAttribute('data-sample-count')), decoded.frames);
     await page.getByRole('button', { name: 'Play audio', exact: true }).click({ timeout: 15_000 });
-    await page.waitForFunction(() => Number(document.querySelector('input[aria-label="Playback position"]').value) > 0.05);
+    await page.waitForFunction(() => Number(document.querySelector('input[aria-label="Playback position"]').value) > 0.05, null, { timeout: 12000 }).catch(async error => {
+      console.log(await page.evaluate(() => ({ visibility: document.visibilityState, audio: window.playContext?.state,
+        time: window.playContext?.currentTime, error: document.querySelector('.notice')?.textContent, label: document.querySelector('.round-play')?.getAttribute('aria-label') })));
+      throw error;
+    });
     await page.getByRole('button', { name: 'Pause audio', exact: true }).click();
 
     const names = ['Download Vocals', 'Download Instrumental'];
@@ -99,6 +108,16 @@ try {
   await page.goto(new URL('#vocals', base).href);
   await page.getByLabel('Vocal model').waitFor();
   await page.getByLabel('Choose audio file', { exact: true }).setInputFiles(song);
+  if (process.env.STEMIFY_RELOAD_TEST) {
+    await page.getByRole('button', { name: 'Remove vocals' }).click();
+    await page.waitForFunction(() => {
+      const progress = document.querySelector('.separation-status progress');
+      return progress?.value > .2 && document.querySelector('.separation-status-heading')?.innerText.includes('Separating');
+    }, null, { timeout: 90000 });
+    await page.reload();
+    await page.getByText(/previous run stopped early/).waitFor();
+    await page.getByLabel('Choose audio file', { exact: true }).setInputFiles(song);
+  }
   await separate('Local MP3');
   const modelDownloads = () => requests.filter(({ method, url }) => method === 'GET' && /\.onnx$|\/__models\//.test(url)).length;
   const firstDownloads = modelDownloads();

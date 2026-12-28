@@ -53,6 +53,12 @@ export class Transport {
     });
     this.playing = true;
   }
+  async ensurePlaying() {
+    const context = this.context;
+    if (!context || !this.playing || context.state !== 'suspended') return;
+    await context.resume();
+    if (context === this.context && context.state === 'suspended') this.pause();
+  }
   pause() {
     this.playRequest++;
     this.offset = this.position(); this.playing = false;

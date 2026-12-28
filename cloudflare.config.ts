@@ -11,7 +11,7 @@ export default defineConfig({
       ASSETS: bindings.assets(),
       YOUTUBE_LIMIT: bindings.rateLimit({ namespace: '1001', simple: { limit: 6, period: 60 } }),
     },
-    assets: { runWorkerFirst: ['/', '/index.html', '/explain', '/explain.html', '/studio', '/api/youtube', '/api/youtube/*'] },
+    assets: { runWorkerFirst: ['/', '/index.html', '/explain', '/explain.html', '/studio', '/api/phone/*', '/api/youtube', '/api/youtube/*'] },
     observability: { enabled: true, traces: { enabled: true, headSamplingRate: 0.01 } },
   },
 });

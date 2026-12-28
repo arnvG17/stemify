@@ -30,6 +30,13 @@ export const MDX_VOCALS_MODEL = {
   revision: '93e25bf6c6b83d1a919caef7d60327c6e6740200', file: 'urktv-sep-fast-v2.onnx', bytes: 24030061,
   sha256: '4bd8a2a9aa6555f1e71258415b0e888baa36ac6a8fd33ac87db7354e4d33e6dc',
 } satisfies ModelAsset;
+const spleeter = { repo: 'csukuangfj/sherpa-onnx-spleeter-2stems', revision: '7001ba316a615cacddb3f9ef3ec416661a277e26' };
+export const SPLEETER_MODELS = [
+  { ...spleeter, id: 'spleeter-vocals-v1', name: 'Spleeter · Vocals', file: 'vocals.onnx', bytes: 39318336,
+    sha256: 'bdc16ab6bf6117ddd4842c19e80e40e2be188fc555295064d424616b0224ac97' },
+  { ...spleeter, id: 'spleeter-backing-v1', name: 'Spleeter · Backing', file: 'accompaniment.onnx', bytes: 39318343,
+    sha256: '671ace17acd3720674a2bc14de32ac6292453dec20d9eb0ba4255d4ad8e3d8c0' },
+] satisfies ModelAsset[];
 export function modelUrl(model: ModelAsset): string {
   return `https://huggingface.co/${model.repo}/resolve/${model.revision}/${model.file}`;
 }

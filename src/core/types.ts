@@ -4,17 +4,17 @@ export type ExportFormat = 'wav' | 'mp3';
 export interface MixState { volumes: number[]; muted: number[]; solo: number | null; }
 export type Operation = 'analysing' | 'separating' | 'preview' | 'rendering' | 'encoding';
 export type Backend = 'auto' | 'wasm' | 'webgpu';
-export type CompactVocalModel = 'open-unmix' | 'open-unmix-clean' | 'open-unmix-strong' | 'mdx23c';
+export type CompactVocalModel = 'blend' | 'open-unmix' | 'open-unmix-clean' | 'open-unmix-strong' | 'mdx23c';
 export type VocalModel = 'auto' | CompactVocalModel;
-export type Stage = 'decoding' | 'analysing' | 'downloading' | 'verifying' | 'loading' | 'initializing' | 'processing' | 'reconstructing' | 'encoding' | 'completed' | 'failed' | 'cancelled';
+export type Stage = 'checking' | 'uploading' | 'decoding' | 'analysing' | 'downloading' | 'verifying' | 'loading' | 'initializing' | 'processing' | 'reconstructing' | 'encoding' | 'completed' | 'failed' | 'cancelled';
 export interface Settings { sourceBpm: number; targetBpm: number; semitones: number; backend: Backend; overlap: number; bpmDetected?: boolean; lowMemory?: boolean; }
 export interface Analysis { bpm: number | null; key: string | null; scale: string | null; strength: number | null; }
 export interface Track { name: string; channels: Float32Array[]; peaks: Float32Array; }
-export interface Metrics { elapsedMs: number; inferenceMs: number; loadMs: number; engine: string; segments: number; profile?: string; modelSha256?: string; overlap?: number; }
+export interface Metrics { elapsedMs: number; inferenceMs: number; loadMs: number; engine: string; segments: number; restoredSegments?: number; profile?: string; modelSha256?: string; overlap?: number; }
 export interface AudioResult { id: string; name: string; sampleRate: number; tracks: Track[]; duration: number; metrics: Metrics; }
-export interface Progress { stage: Stage; progress: number; detail: string; etaSeconds?: number; engine?: string; }
+export interface Progress { stage: Stage; progress: number; detail: string; etaSeconds?: number; engine?: string; secondsPerSecond?: number; }
 export type WorkerCommand =
-  | { type: 'run'; id: string; tool: Tool; channels: Float32Array[]; sampleRate: number; settings: Settings; mobile?: boolean; vocalModel?: CompactVocalModel }
+  | { type: 'run'; id: string; tool: Tool; channels: Float32Array[]; sampleRate: number; settings: Settings; mobile?: boolean; vocalModel?: CompactVocalModel; checkpoint?: string; targetMs?: number; automatic?: boolean }
   | { type: 'analyse'; id: string; channels: Float32Array[]; sampleRate: number }
   | { type: 'release' };
 export type WorkerEvent =

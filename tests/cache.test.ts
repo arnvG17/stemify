@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cachedModelIds, loadModel } from '../src/models/cache';
-import { MODELS, MDX_VOCALS_MODEL, MOBILE_VOCALS_MODEL } from '../src/models/registry';
+import { SPLEETER_MODELS, MODELS, MDX_VOCALS_MODEL, MOBILE_VOCALS_MODEL } from '../src/models/registry';
 
 const bytes = new Uint8Array([1, 2, 3]);
 const model = { ...MODELS.stems, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
@@ -25,7 +25,7 @@ it('uses a verified Cache API model when OPFS exists but its entry is missing', 
 });
 
 it('reports fallback model entries even when OPFS lookup throws', async () => {
-  expect((await cachedModelIds()).sort()).toEqual([...Object.values(MODELS), MOBILE_VOCALS_MODEL, MDX_VOCALS_MODEL].map(item => item.id).sort());
+  expect((await cachedModelIds()).sort()).toEqual([...Object.values(MODELS), MOBILE_VOCALS_MODEL, MDX_VOCALS_MODEL, ...SPLEETER_MODELS].map(item => item.id).sort());
   expect(fetchModel).not.toHaveBeenCalled();
 });
 

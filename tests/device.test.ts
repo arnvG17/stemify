@@ -42,7 +42,7 @@ it('reconstructs one stem from the original tensor without copying four spectra'
 
 it('keeps compact vocal separation available on a two-GiB phone without enabling the larger four-stem model', () => {
   const phone = { ...desktop, mobile: true, memoryGiB: 2, gpu: false };
-  expect(planDevice(phone, 'auto', false, 'vocals')).toMatchObject({ allowed: true, maxDuration: 600, backend: 'wasm', lowMemory: true, compactVocalModel: 'open-unmix' });
+  expect(planDevice(phone, 'auto', false, 'vocals')).toMatchObject({ allowed: true, maxDuration: 600, backend: 'wasm', lowMemory: true, compactVocalModel: 'open-unmix-clean' });
   expect(planDevice(phone, 'auto', false, 'stems').allowed).toBe(false);
 });
 
@@ -50,7 +50,7 @@ it('keeps the desktop route and never selects the full model on an Android GPU',
   expect(planDevice(desktop, 'auto', false, 'vocals').compactVocalModel).toBeUndefined();
   const phone = { ...desktop, mobile: true };
   expect(planDevice({ ...phone, memoryGiB: 1 }, 'auto', false, 'vocals').allowed).toBe(false);
-  expect(planDevice(phone, 'webgpu', false, 'vocals')).toMatchObject({ backend: 'wasm', compactVocalModel: 'open-unmix' });
+  expect(planDevice(phone, 'webgpu', false, 'vocals')).toMatchObject({ backend: 'wasm', compactVocalModel: 'open-unmix-clean' });
   expect(planDevice(phone, 'auto', false, 'vocals', 'open-unmix-clean').compactVocalModel).toBe('open-unmix-clean');
   expect(planDevice(phone, 'auto', false, 'stems').compactVocalModel).toBeUndefined();
 });

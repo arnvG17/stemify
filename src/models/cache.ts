@@ -1,5 +1,5 @@
 import { createSHA256 } from 'hash-wasm';
-import { MDX_VOCALS_MODEL, MOBILE_VOCALS_MODEL, MODELS, modelUrl, type ModelAsset } from './registry';
+import { SPLEETER_MODELS, MDX_VOCALS_MODEL, MOBILE_VOCALS_MODEL, MODELS, modelUrl, type ModelAsset } from './registry';
 import type { Progress } from '../core/types';
 import { withDeadline } from '../core/deadline';
 const CACHE_NAME = 'audio-lab-models-v1';
@@ -84,7 +84,7 @@ export async function loadModel(model: ModelAsset, progress: (p: Progress) => vo
 }
 export async function cachedModelIds(): Promise<string[]> {
   const dir = await directory(), found: string[] = [];
-  for (const model of [...Object.values(MODELS), MOBILE_VOCALS_MODEL, MDX_VOCALS_MODEL]) {
+  for (const model of [...Object.values(MODELS), MOBILE_VOCALS_MODEL, MDX_VOCALS_MODEL, ...SPLEETER_MODELS]) {
     try {
       if (dir && (await (await dir.getFileHandle(model.sha256)).getFile()).size === model.bytes) { found.push(model.id); continue; }
     } catch { /* An OPFS miss does not establish that the fallback cache missed. */ }

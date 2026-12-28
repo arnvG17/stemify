@@ -58,3 +58,32 @@ YouTube MP3 cover art uses browser-id3-writer 6.4.0 (MIT), bundled in the browse
 Mobile vocal removal downloads the [Open-Unmix UMX-HQ vocals ONNX export](https://huggingface.co/MixDirective/open-unmix-umxhq-vocals-onnx/tree/e06097d3193a4c3168b5ddd2a479a680b1176c16), distributed upstream under the MIT license (© 2019 Inria). The pinned asset is 35,623,512 bytes with SHA-256 `f27742bb52b24cb039614dc76d0764e279df3eb2a9d6daa82c6daee3369ec747`. The build serves the unchanged CPU-only WASM runtime from the pinned ONNX Runtime Web package.
 
 The optional MDX23C model is the MIT-licensed [URKTV fast-v2 vocal separator](https://huggingface.co/urktv/urktv-separation/tree/93e25bf6c6b83d1a919caef7d60327c6e6740200), based on KUIELab's TFC-TDF v3. The pinned 24,030,061-byte download is verified before the worker adjusts its time dimension from 256 frames to 64. The adjustment preserves the model weights. The model card credits URKTV, KUIELab, and the upstream training project.
+
+## Spleeter 2stems
+
+The optional mobile blend loads the [Deezer Spleeter](https://github.com/deezer/spleeter)
+two-stem models from [the sherpa-onnx conversion](https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems/tree/7001ba316a615cacddb3f9ef3ec416661a277e26).
+Stemify verifies each graph before reducing its input window in memory.
+The model files are fetched separately and are not bundled with the website.
+
+MIT License
+
+Copyright (c) 2019-present, Deezer SA.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

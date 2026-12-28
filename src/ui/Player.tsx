@@ -43,9 +43,15 @@ export function Player({ result, mix, busy, preview, onMix, onDownload, onPlay, 
       clearInterval(timer); timer = undefined;
       if (!document.hidden) { update(); timer = setInterval(update, 100); }
     };
+    const retry = setTimeout(() => {
+      const current = player.current;
+      if (result.sampleRate === 22050 && current && current.position() === 0) void current.ensurePlaying().catch(() => current.pause()).finally(() => {
+        if (player.current === current && !current.playing) setPlaying(false);
+      });
+    }, 700);
     sync(); document.addEventListener('visibilitychange', sync);
-    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', sync); };
-  }, [playing]);
+    return () => { clearTimeout(retry); clearInterval(timer); document.removeEventListener('visibilitychange', sync); };
+  }, [playing, result.sampleRate]);
   useEffect(() => { player.current?.setMix(mix); }, [mix]);
   useEffect(() => { if (busy) { player.current?.pause(); setPlaying(false); } }, [busy]);
   const toggle = async () => {

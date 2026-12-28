@@ -113,6 +113,19 @@ function videoCorsOrigin(request: Request): string | undefined {
 const handler = {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith('/api/phone/')) {
+      const secret = (env as Env & { PHONE_PROXY_KEY?: string }).PHONE_PROXY_KEY;
+      if (!secret || request.headers.get('Sec-Fetch-Site') !== 'same-origin' ||
+          !['POST', 'GET'].includes(request.method)) return new Response(null, { status: 503 });
+      const headers = new Headers({ 'X-Proxy-Key': secret });
+      for (const key of ['Content-Type', 'Authorization']) {
+        const value = request.headers.get(key);
+        if (value) headers.set(key, value);
+      }
+      return fetch('https://stemify-phone.kriv.workers.dev' + url.pathname, {
+        method: request.method, headers, body: request.body, redirect: 'manual',
+      });
+    }
     if (url.pathname !== '/api/youtube' && !url.pathname.startsWith('/api/youtube/')) {
       const asset = await env.ASSETS.fetch(request);
       if (!asset.headers.get('Content-Type')?.includes('text/html')) return asset;

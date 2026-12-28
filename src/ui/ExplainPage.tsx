@@ -176,7 +176,7 @@ function YouTubeSection() {
     <YouTubePipeline />
     <div className="explain-provider-links"><a href="https://docs.prexzyapis.com/" target="_blank" rel="noopener noreferrer">Prexzy APIs <ArrowUpRight size={15} aria-hidden="true" /></a></div>
     <div className="lesson-prose"><h3>What happens once the download arrives?</h3><p>For an MP3 download, Stemify can attach the video's thumbnail as cover art. For MP4, it checks the completed file for both media tracks and a valid duration before offering it to save. If you import audio into the studio and start a separation, the local model workflow begins.</p></div>
-    <p className="explain-privacy"><ShieldCheck size={23} aria-hidden="true" /><span><strong>What leaves your device?</strong> The public YouTube link is shared with the retrieval service. Separation of an imported or uploaded audio file takes place on your own device.</span></p>
+    <p className="explain-privacy"><ShieldCheck size={23} aria-hidden="true" /><span><strong>What leaves your device?</strong> The public YouTube link is shared with the retrieval service. Desktop separation stays on your device. Phones also work locally unless you allow server help and Automatic needs it. If available, this sends your recording through Cloudflare to Vercel. Finished server tracks expire after five minutes or when you reload.</span></p>
     <SelfCheck question="Does saving a YouTube MP4 require the separation model?">The download workflow retrieves and checks the complete video file. The separation model is only needed when you ask Stemify to isolate parts of a song.</SelfCheck>
   </Chapter>;
 }

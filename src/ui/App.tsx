@@ -3,7 +3,7 @@ import { ArrowRight, AudioLines, Check, CircleHelp, Download, FileAudio, HardDri
 import { DEFAULT_STUDIO_TOOL, type ExportFormat, type Tool } from '../core/types';
 import { engine, validTempo } from '../queue/engine';
 import { cachedModelIds, clearModelCache } from '../models/cache';
-import { MOBILE_VOCALS_MODEL, MDX_VOCALS_MODEL, MODELS } from '../models/registry';
+import { SPLEETER_MODELS, MOBILE_VOCALS_MODEL, MDX_VOCALS_MODEL, MODELS } from '../models/registry';
 import { Player, clock } from './Player';
 import { YouTubeImport } from './YouTubeImport';
 import { YouTubeDownload } from './YouTubeDownload';
@@ -14,6 +14,8 @@ import HeroAndRecorder from '../sections/hero-and-recorder/App.jsx';
 import '../sections/hero-and-recorder/style.css';
 import { AudioUploadCard } from '../components/ui/audio-upload-card';
 import { LoadingLines } from '../components/ui/media-loaders';
+import { ServerPermission, ServerTracks } from './ServerTracks';
+import { enabled } from '../queue/phone-server';
 import { ProcessingStatus } from './ProcessingStatus';
 import { usePhoneLayout } from './usePhoneLayout';
 import { DeviceCheck } from './DeviceCheck';
@@ -81,6 +83,7 @@ export function App() {
   useEffect(() => {
     const initial = activeSection();
     if (initial !== 'home' && initial !== 'yt-mp3' && initial !== 'yt-mp4') void engine.setTool(initial);
+    void engine.resume();
     const navigate = () => {
       if (isExplainPage()) return;
       const next = activeSection(), current = engine.getSnapshot();
@@ -163,7 +166,15 @@ export function App() {
   };
   const notice = state.error && <div className="notice" role="alert"><CircleHelp size={19} /><span>{state.error}</span><button className="icon-button" aria-label="Dismiss message" onClick={() => engine.setNotice('')}><X size={17} /></button></div>;
   const originalAudio = file && <div className="source-download"><button className="text-button" onClick={() => downloadSource(file)}><Download size={16} />Download original audio</button></div>;
-  const operationStatus = operation && <ProcessingStatus key={operation} operation={operation} stage={state.stage} progress={state.progress} etaSeconds={state.etaSeconds} tool={tool} onCancel={engine.cancel} />;
+  const operationStatus = operation && <>{state.consent && <section className="server-tracks" role="group" aria-label="Server permission">
+    <strong>Use server help?</strong>
+    <p>{state.consent} Stemify will send this recording through Cloudflare to Vercel for separation and delete the input after processing. Save both tracks within five minutes. Refreshing removes finished tracks.</p>
+    <p>Automatic will only upload when this phone falls short. Revoke permission in Models &amp; storage.</p>
+    <button className="primary-button" onClick={() => engine.answer(true)}>Allow on this site</button>
+    <button className="text-button" onClick={() => engine.answer(false)}>Keep audio here</button>
+  </section>}
+  {state.fallback && <p role="status">{state.fallback} Continuing on this device.</p>}
+  <ProcessingStatus startedAt={state.started} etaAt={state.etaAt} server={state.serverBusy}  key={operation} operation={operation} stage={state.stage} progress={state.progress} etaSeconds={state.etaSeconds} tool={tool} onCancel={engine.cancel} /></>;
   const menuTool = (item: Exclude<Section, 'home'>) => {
     const { icon: Icon, label } = sections[item];
     return <a key={item} href={'/#' + item} aria-current={section === item ? 'page' : undefined} onClick={event => followSection(event, item)}><Icon size={19} aria-hidden="true" />{label}</a>;
@@ -214,7 +225,7 @@ export function App() {
       {downloader ? <div className="downloader-session"><YouTubeDownload key={section} format={section === 'yt-mp3' ? 'mp3' : 'mp4'} /><StudioWalkthrough key={section + '-walkthrough'} tool={section} allowAutoPlay={!explaining} /></div> : <>
       <div className={`studio-session${tempo ? ' studio-session-tempo' : ''}${!file ? ' studio-session-empty' : ''}`}>
       <div className="studio-track">
-      {!file ? <AudioUploadCard onBrowse={() => input.current?.click()} onFiles={files}><YouTubeImport key={tool} tool={tool} onImport={addFile} /></AudioUploadCard> : <>
+      {state.remote ? <ServerTracks result={state.remote} /> : !file && state.serverBusy ? operationStatus : !file ? <AudioUploadCard onBrowse={() => input.current?.click()} onFiles={files}><YouTubeImport key={tool} tool={tool} onImport={addFile} /></AudioUploadCard> : <>
         {stagingSource ? <AudioUploadCard file={file} reading={readingAudio} sourceActions={originalAudio} onBrowse={() => input.current?.click()} onFiles={files} onRemove={() => guarded(engine.clear)}>
           {operationStatus ?? <button className="primary-button" onClick={() => void engine.separate()}><Split size={18} />{metadata.action}<ArrowRight size={18} /></button>}
         </AudioUploadCard> : originalAudio}
@@ -241,22 +252,25 @@ export function App() {
       </>}
       {notice}
       </div>
-      {!file && <StudioWalkthrough key={tool} tool={tool} allowAutoPlay={!explaining} />}
-      {tool === 'vocals' && state.devicePlan?.compactVocalModel && <div className="mobile-model">
+      {!file && !state.remote && !busy && <StudioWalkthrough key={tool} tool={tool} allowAutoPlay={!explaining} />}
+      {tool === 'vocals' && !state.remote && state.devicePlan?.compactVocalModel && <div className="mobile-model">
         <label>Vocal model<select aria-label="Vocal model" disabled={busy} value={state.vocalModel} onChange={event => {
           const model = event.target.value as typeof state.vocalModel;
           guarded(() => engine.setVocalModel(model));
         }}>
-          <option value="auto">Automatic · Open-Unmix</option>
+          <option value="auto">Automatic · phone check</option>
+          <option value="blend">Open-Unmix + Spleeter · two passes</option>
+          <option value="open-unmix">Open-Unmix · fast</option>
           <option value="open-unmix-clean">Open-Unmix · cleaner split</option>
           <option value="open-unmix-strong">Open-Unmix · stronger</option>
           <option value="mdx23c">MDX23C · slower</option>
         </select></label>
-        {state.devicePlan.recovering && !busy && <p role="status">The previous run stopped early. Try Automatic with other tabs closed.</p>}
+        {(busy || result) && <p>{state.serverBusy ? 'Server · Studio vocals' : result?.metrics.engine || state.devicePlan.reason}</p>}
+        {state.devicePlan.recovering && !busy && <p role="status">The previous run stopped early. Select the same file to reuse any saved sections.</p>}
       </div>}
       {!tempo && <DeviceCheck key={`device-${tool}`} plan={state.devicePlan} requested={settings.backend} busy={busy} onInspect={engine.inspectDevice} onBackend={backend => guarded(() => engine.setSettings({ backend }))} />}
       </div>
-      <footer className="workspace-footer"><span><ShieldCheck size={14} />Processed on your device.</span>{file && <button disabled={busy} onClick={() => guarded(engine.clear)}><Trash2 size={13} />Clear audio</button>}</footer>
+      <footer className="workspace-footer"><span><ShieldCheck size={14} />{state.remote || state.serverBusy ? 'Processed on Vercel.' : state.consent ? 'Waiting for your permission.' : 'Processed on your device.'}</span>{(file || state.remote) && <button disabled={busy} onClick={() => guarded(engine.clear)}><Trash2 size={13} />Clear audio</button>}</footer>
       </>}
       </>}
       {home && <section className="home-downloaders" aria-label="YouTube download tools"><button onClick={() => selectTool('yt-mp3')}><FileAudio size={22} /><span><strong>YT → MP3</strong><small>Download just the audio</small></span><ArrowRight size={20} /></button><button onClick={() => selectTool('yt-mp4')}><Download size={22} /><span><strong>YT → MP4</strong><small>Download video with audio</small></span><ArrowRight size={20} /></button></section>}
@@ -267,8 +281,9 @@ export function App() {
       <div className="dialog-heading"><h2 id="dialog-title">{dialog === 'navigation' ? 'Workspace' : dialog === 'discard' ? 'Leave this mix?' : 'Models & storage'}</h2><button className="icon-button" aria-label={dialog === 'navigation' ? 'Close menu' : 'Close dialog'} onClick={() => { pending.current = undefined; setDialog(null); }}><X size={20} /></button></div>
       {dialog === 'navigation' ? workspaceMenu : <>
       {dialog === 'discard' ? <><p id="discard-description">Your current mix has unsaved changes. Download it first, or discard it to continue.</p><div className="dialog-actions"><button className="secondary-button" onClick={() => { pending.current = undefined; setDialog(null); }}>Keep working</button><button className="danger-button" onClick={() => { const action = pending.current; pending.current = undefined; setDialog(null); action?.(); }}>Discard changes</button></div></> : <>
+        {enabled() && <ServerPermission />}
         {!phone && <p>Saved models are reused for later songs.</p>}
-        <div className="model-list">{[...Object.values(MODELS), MOBILE_VOCALS_MODEL, MDX_VOCALS_MODEL].map(model => <div className="model-info" key={model.id}><HardDrive size={24} /><div><strong>{model.name}</strong>{!phone && <span>{Math.round(model.bytes / 1024 ** 2)} MB</span>}</div><span className="status-pill">{cached.includes(model.id) ? 'Cached' : 'Not downloaded'}</span></div>)}</div>
+        <div className="model-list">{[...Object.values(MODELS), MOBILE_VOCALS_MODEL, MDX_VOCALS_MODEL, ...SPLEETER_MODELS].map(model => <div className="model-info" key={model.id}><HardDrive size={24} /><div><strong>{model.name}</strong>{!phone && <span>{Math.round(model.bytes / 1024 ** 2)} MB</span>}</div><span className="status-pill">{cached.includes(model.id) ? 'Cached' : 'Not downloaded'}</span></div>)}</div>
         <button className="secondary-button" disabled={busy} onClick={() => { engine.release(); void clearModelCache().then(() => { setCached([]); }); }}><Trash2 size={16} />Clear model cache</button>
       </>}
       </>}

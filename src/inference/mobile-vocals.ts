@@ -1,10 +1,14 @@
 import * as ort from 'onnxruntime-web/wasm';
 import { MOBILE_VOCAL_SAMPLE_RATE, type CompactVocalModel, type Metrics, type Progress, type Track } from '../core/types';
 import { loadModel } from '../models/cache';
-import { MDX_VOCALS_MODEL, MOBILE_VOCALS_MODEL } from '../models/registry';
+import { SPLEETER_MODELS, type ModelAsset, MDX_VOCALS_MODEL, MOBILE_VOCALS_MODEL } from '../models/registry';
 import { istft, reflectPad, stft } from '../vendor/demucs-web/fft.js';
 import { makePeaks } from './segments';
 import { createMdxEstimator, MDX_CORE, MDX_OVERLAP, shortenMdxGraph } from './mdx-vocals';
+
+import { shortenSpleeter, spleeterEstimator, SPLEETER_CORE, SPLEETER_OVERLAP } from './spleeter';
+import { checkpoints } from './checkpoints';
+import { withDeadline } from '../core/deadline';
 
 const FFT_SIZE = 4096;
 const HOP_SIZE = 1024;
@@ -12,7 +16,7 @@ const BINS = FFT_SIZE / 2 + 1;
 const FFT_SCALE = Math.sqrt(FFT_SIZE);
 const CORE = 6 * MOBILE_VOCAL_SAMPLE_RATE;
 const OVERLAP = Math.floor(MOBILE_VOCAL_SAMPLE_RATE / 4);
-type OpenUnmixModel = Exclude<CompactVocalModel, 'mdx23c'>;
+type OpenUnmixModel = Exclude<CompactVocalModel, 'mdx23c' | 'blend'>;
 const OPEN_UNMIX_VARIANTS: Record<OpenUnmixModel, { name: string; profile: string }> = {
   'open-unmix': { name: 'Open-Unmix', profile: MOBILE_VOCALS_MODEL.id },
   'open-unmix-clean': { name: 'Open-Unmix · cleaner split', profile: 'umxhq-mobile-vocals-clean-v1' },
@@ -54,13 +58,17 @@ function downsample(input: Float32Array, start: number, count: number) {
   return output;
 }
 
-async function openSession(model: typeof MOBILE_VOCALS_MODEL | typeof MDX_VOCALS_MODEL, progress: (p: Progress) => void) {
+async function openSession(model: ModelAsset, progress: (p: Progress) => void) {
   let bytes = await loadModel(model, progress, true);
   progress({ stage: 'initializing', progress: 0, detail: `Starting ${model.name}…` });
   if (model === MDX_VOCALS_MODEL) {
     // A model cache write can still be finishing with the verified original.
     bytes = bytes.slice();
     shortenMdxGraph(bytes);
+  }
+  if (SPLEETER_MODELS.some(m => m === model)) {
+    bytes = bytes.slice();
+    shortenSpleeter(bytes);
   }
   const base = `${globalThis.location.origin}/runtime/ort-wasm-simd-threaded`;
   ort.env.wasm.wasmPaths = { mjs: `${base}.mjs`, wasm: `${base}.wasm` };
@@ -114,50 +122,78 @@ async function estimateWindow(session: ort.InferenceSession, channels: Float32Ar
   }
 }
 
-export async function separateMobileVocals(channels: Float32Array[], modelKey: CompactVocalModel, progress: (p: Progress) => void): Promise<{ tracks: Track[]; metrics: Metrics }> {
-  const started = performance.now();
-  const mdx = modelKey === 'mdx23c', model = mdx ? MDX_VOCALS_MODEL : MOBILE_VOCALS_MODEL;
-  const variant = mdx ? { name: 'MDX23C', profile: model.id } : OPEN_UNMIX_VARIANTS[modelKey];
-  const engine = `${variant.name} · CPU (1 thread)`;
-  const core = mdx ? MDX_CORE : CORE, overlap = mdx ? MDX_OVERLAP : OVERLAP, step = core - overlap;
-  const session = await openSession(model, progress);
-  const loadMs = performance.now() - started;
-  const length = channels[0].length;
-  const segments = 1 + Math.ceil(Math.max(0, length - core) / step);
-  let inferenceMs = 0;
-  let vocals: Float32Array[];
-  try {
-    if (!mdx && (session.inputNames.join(',') !== 'magnitude' || session.outputNames.join(',') !== 'vocals_magnitude')) throw new Error('The Open-Unmix model has an unexpected tensor contract.');
-    const predict = modelKey === 'mdx23c' ? createMdxEstimator(session) : (input: Float32Array[], start: number, count: number) => {
-      const readStart = Math.max(0, start - MOBILE_VOCAL_SAMPLE_RATE);
-      const readEnd = Math.min(length, start + count + MOBILE_VOCAL_SAMPLE_RATE);
-      return estimateWindow(session, input, readStart, readEnd, start, count, modelKey);
-    };
-    vocals = channels.map(() => new Float32Array(length));
-    for (let segment = 0; segment < segments; segment++) {
-      progress({ stage: 'processing', progress: segment / segments, etaSeconds: segment ? inferenceMs / segment * (segments - segment) / 1000 : undefined, detail: `Separating section ${segment + 1} of ${segments}…`, engine });
-      const before = performance.now();
-      const start = segment * step, count = Math.min(core, length - start);
-      const estimate = await predict(channels, start, count);
-      for (let c = 0; c < vocals.length; c++) {
-        if (segment === 0) vocals[c].set(estimate[c], start);
-        else {
-          for (let i = 0; i < overlap; i++) {
-            const mix = (i + 1) / (overlap + 1);
-            vocals[c][start + i] = vocals[c][start + i] * (1 - mix) + estimate[c][i] * mix;
+export async function separateMobileVocals(channels: Float32Array[], modelKey: CompactVocalModel, progress: (p: Progress) => void, secret?: string, deadline?: number): Promise<{ tracks: Track[]; metrics: Metrics }> {
+  const started = performance.now(), length = channels[0].length;
+  const blend = modelKey === 'blend', first = blend ? 'open-unmix-clean' : modelKey;
+  const mdx = first === 'mdx23c', model = mdx ? MDX_VOCALS_MODEL : MOBILE_VOCALS_MODEL;
+  let variant = blend ? { name: 'Open-Unmix + Spleeter', profile: 'blend-mobile-v1' }
+    : mdx ? { name: 'MDX23C', profile: model.id } : OPEN_UNMIX_VARIANTS[first];
+  let engine = variant.name + ' · CPU (1 thread)';
+  const resume = await withDeadline(checkpoints(secret, channels), 2500, 'Cache unavailable').catch(() => undefined);
+  let inferenceMs = 0, loadMs = 0, segments = 0, processed = 0, restoredSegments = 0;
+  const vocals = channels.map(() => new Float32Array(length));
+  const passes = blend ? 2 : 1;
+  for (let pass = 0; pass < passes; pass++) {
+    // Pass one is itself a full-quality compact result. If a second pass
+    // would miss the target, finish the entire song with that estimate.
+    if (pass && deadline && Date.now() + inferenceMs * 2 + 8000 > deadline) {
+      for (const channel of vocals) for (let i = 0; i < channel.length; i++) channel[i] *= 2;
+      variant = OPEN_UNMIX_VARIANTS['open-unmix-clean'];
+      engine = variant.name + ' · CPU (1 thread)';
+      break;
+    }
+    const loadStart = performance.now();
+    const core = pass ? SPLEETER_CORE : mdx ? MDX_CORE : CORE;
+    const overlap = pass ? SPLEETER_OVERLAP : mdx ? MDX_OVERLAP : OVERLAP;
+    const step = core - overlap, total = 1 + Math.ceil(Math.max(0, length - core) / step);
+    segments += total;
+    const session = await openSession(pass ? SPLEETER_MODELS[0] : model, progress);
+    let backing: ort.InferenceSession | undefined;
+    try {
+      if (pass) backing = await openSession(SPLEETER_MODELS[1], progress);
+      loadMs += performance.now() - loadStart;
+      if (!pass && !mdx && (session.inputNames.join() !== 'magnitude' || session.outputNames.join() !== 'vocals_magnitude'))
+        throw new Error('The Open-Unmix model has an unexpected tensor contract.');
+      const predict = backing ? spleeterEstimator(session, backing) : first === 'mdx23c' ? createMdxEstimator(session)
+        : (input: Float32Array[], start: number, count: number) => estimateWindow(session, input,
+          Math.max(0, start - MOBILE_VOCAL_SAMPLE_RATE), Math.min(length, start + count + MOBILE_VOCAL_SAMPLE_RATE), start, count, first);
+      let average = 0, current = 0;
+      for (let segment = 0; segment < total; segment++) {
+        const start = segment * step, count = Math.min(core, length - start);
+        const rate = processed ? inferenceMs / 1000 * MOBILE_VOCAL_SAMPLE_RATE / processed * (blend && !pass ? 3 : passes) : undefined;
+        progress({ stage: 'processing', progress: (pass + segment / total) / passes, engine,
+          etaSeconds: average ? average * (total - segment + (blend && !pass ? 2 * total : 0)) / 1000 + (blend && !pass ? 8 : 1) : undefined,
+          secondsPerSecond: current >= 2 ? rate : undefined,
+          detail: `Separating section ${segment + 1} of ${total}…` });
+        const before = performance.now();
+        const compute = () => predict(channels, start, count);
+        const { output, restored } = resume ? await resume((pass ? 'spleeter' : first) + '-' + segment, count, compute)
+          : { output: await compute(), restored: false };
+        // Accumulate both fades in place. The second pass needs no additional
+        // song-length buffer and the first session is already released.
+        for (let c = 0; c < vocals.length; c++) {
+          const dest = vocals[c], samples = output[c];
+          for (let i = 0; i < count; i++) {
+            const fade = segment && i < overlap ? (i + 1) / (overlap + 1)
+              : segment + 1 < total && i >= step ? (core - i) / (overlap + 1) : 1;
+            dest[start + i] += samples[i] * fade / passes;
           }
-          vocals[c].set(estimate[c].subarray(overlap), start + overlap);
+        }
+        if (restored) restoredSegments++;
+        else {
+          const ms = performance.now() - before;
+          inferenceMs += ms;
+          processed += segment + 1 === total ? count : step;
+          average = current++ ? .7 * average + .3 * ms : ms;
         }
       }
-      inferenceMs += performance.now() - before;
-    }
-  } finally { await session.release(); }
+    } finally { await session.release(); await backing?.release(); }
+  }
 
   progress({ stage: 'reconstructing', progress: 1, detail: 'Preparing vocals and instrumental…', engine });
-  // The worker owns these transferred channels. Reuse them for the complement.
   for (let c = 0; c < channels.length; c++) for (let i = 0; i < length; i++) channels[c][i] -= vocals[c][i];
   return {
     tracks: [{ name: 'Vocals', channels: vocals, peaks: makePeaks(vocals) }, { name: 'Instrumental', channels, peaks: makePeaks(channels) }],
-    metrics: { elapsedMs: performance.now() - started, inferenceMs, loadMs, engine, segments, profile: variant.profile, modelSha256: model.sha256 },
+    metrics: { elapsedMs: performance.now() - started, inferenceMs, loadMs, engine, segments, restoredSegments, profile: variant.profile, modelSha256: model.sha256 },
   };
 }

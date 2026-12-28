@@ -104,7 +104,11 @@
 .studio-shell .downloader-session,
 .studio-shell .workspace-footer { max-width: 1180px; margin-inline: auto; }
 .studio .studio-shell .page-heading { padding-block: clamp(26px, 4vw, 54px) clamp(22px, 2.8vw, 34px); }
-.studio .studio-shell .page-heading h1 { margin: 0; font-size: clamp(38px, 5.2vw, 76px); letter-spacing: -.055em; line-height: .98; }
+.studio .studio-shell .page-heading h1 {
+  margin: 0;
+  font: 900 clamp(46px, 10.6vw, 132px)/.98 Satoshi, "Segoe UI", sans-serif;
+  letter-spacing: -.055em;
+}
 .studio .studio-shell .page-heading h1 > span { color: var(--studio-accent); }
 .studio .studio-shell .page-heading p { margin-top: 12px; max-width: 56ch; color: var(--muted); font-size: clamp(14px, 1.35vw, 18px); line-height: 1.5; }
 .studio-session, .downloader-session { display: grid; gap: 18px; align-items: start; }
@@ -193,6 +197,7 @@
 
 @media (max-width: 760px) {
   .studio-shell > .workspace { width: calc(100% - 12px); padding-inline: clamp(12px, 3.5vw, 22px); border-radius: 12px; }
+  .studio .studio-shell .page-heading h1 { font-size: clamp(42px, 13.6vw, 82px); }
   .studio-shell .page-heading p { margin-top: 8px; }
   .studio .stemify-topbar { padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right)); }
   .studio .stemify-topbar .brand { font-size: 19px; }

@@ -111,7 +111,6 @@
 [data-theme="light"] .tool-tab { border-radius: 10px; color: var(--muted); }
 [data-theme="light"] .tool-tab:is(.selected, :hover) { color: var(--ink); background: var(--soft-accent); }
 [data-theme="light"] .studio:not(.hero-page) .page-heading { padding-block: 48px 24px; }
-[data-theme="light"] .studio:not(.hero-page) .page-heading h1 { font-size: clamp(56px, 8.6vw, 128px); }
 [data-theme="light"] .device-check { background: var(--elevated); }
 [data-theme="light"] .device-check select { background: var(--raised); color: var(--ink); }
 [data-theme="light"] .audio-upload-card,
@@ -184,5 +183,4 @@
   [data-theme="light"] .hero-page .page-heading p { margin-top: 20px; }
   [data-theme="light"] .hero-upload { margin-top: 24px; }
   [data-theme="light"] .studio:not(.hero-page) .page-heading { padding-block: 32px 24px; }
-  [data-theme="light"] .studio:not(.hero-page) .page-heading h1 { font-size: clamp(48px, 11vw, 82px); }
 }

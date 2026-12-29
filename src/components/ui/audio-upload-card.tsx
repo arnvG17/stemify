@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { FileAudio, Upload, X } from '../../ui/icons';
 import { LoadingLines, LoadingSpinner } from './media-loaders';
 import { FileUploadTile } from './file-upload';
@@ -16,7 +17,7 @@ interface AudioUploadCardProps {
 }
 /** Adapted from the supplied AudioUploadCard; selection goes into the real local session. */
 export function AudioUploadCard({ file, reading = false, landing = false, onBrowse, onFiles, onRemove, sourceActions, children }: AudioUploadCardProps) {
-  const [dragging, setDragging] = useState(false);
+  const [dragging, setDragging] = useState(false), reduced = useReducedMotion();
   return <section className={`audio-upload-card waveform-uploader${landing ? ' landing-upload-card' : ''}${file ? ' source-upload-card' : ' upload-choices'}`} aria-label={file ? 'Source audio' : 'Add audio'}>
     {file && <h2 className="upload-card-title">Source audio</h2>}
     <div className={`audio-drop-area ${dragging ? 'drag-over' : ''} ${file ? 'has-file' : ''}`}
@@ -31,16 +32,21 @@ export function AudioUploadCard({ file, reading = false, landing = false, onBrow
         const files = Array.from(event.dataTransfer.files);
         if (files.length) onFiles(files);
       }}>
-      {file ? <div key={`${file.name}-${file.lastModified}`} className="uploaded-audio upload-file-chip" aria-busy={reading}>
+      {file ? <AnimatePresence mode="wait">
+        <motion.div key={`${file.name}-${file.lastModified}`} className="uploaded-audio upload-file-chip" aria-busy={reading}
+          initial={reduced ? false : { opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+          transition={{ duration: reduced ? 0 : .2, ease: 'easeOut' }}>
           <span className="upload-file-mark"><FileAudio size={24} aria-hidden="true" /></span>
           <div className="upload-file-identity">
             <strong title={file.name}>{file.name}</strong>
+            <small>{(file.size / 1048576).toFixed(2)} MB</small>
           </div>
           {reading ? <div className="upload-chip-reading"><LoadingSpinner size={15} /><LoadingLines /></div> : <svg className="upload-chip-waveform" viewBox="0 0 180 32" aria-hidden="true">
             {waveHeights.map((height, index) => <rect key={index} x={index * 4.5 + 1} y={16 - height / 2} width={2} height={height} rx={1} fill="currentColor" />)}
           </svg>}
           {onRemove && <button type="button" className="icon-button remove-upload" aria-label="Remove selected audio" title="Remove selected audio" onClick={onRemove}><X size={17} /></button>}
-        </div> : <FileUploadTile kind="file" dragging={dragging} onClick={onBrowse} />}
+        </motion.div>
+      </AnimatePresence> : <FileUploadTile kind="file" dragging={dragging} onClick={onBrowse} />}
     </div>
     {file && <div className="source-file-actions">
       <button type="button" className="text-button" onClick={onBrowse} aria-label="Replace audio file"><Upload size={16} />Replace audio</button>

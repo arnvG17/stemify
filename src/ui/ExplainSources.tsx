@@ -1,5 +1,5 @@
 import { ArrowUpRight, CodeXml } from './icons';
-import { MODELS } from '../models/registry';
+import { MDX_VOCALS_MODEL, MOBILE_VOCALS_MODEL, SPLEETER_MODELS, MODELS } from '../models/registry';
 
 const projects = [
   {
@@ -7,7 +7,8 @@ const projects = [
     description: 'The model and signal-processing libraries behind the three tools.',
     items: [
       ['HTDemucs / Demucs', 'facebookresearch/demucs', 'The source-separation model that estimates vocals, drums, bass and other instruments.'],
-      ['Kim Vocal 2 / MDX-Net', 'KimberleyJensen/kmdx-net_music-source-separation', 'Full-resolution desktop vocal and instrumental separation. Distributed through Ultimate Vocal Remover; see the published author permission and model notice.'],
+      ['Spleeter', 'deezer/spleeter', 'Two models estimate the voice and backing track on phones and tablets.'],
+      ['Open-Unmix', 'sigsep/open-unmix-pytorch', 'A smaller vocal model for low-memory devices and recovery.'],
       ['Demucs Web', 'timcsy/demucs-web', 'Browser FFT, spectrogram preparation and reconstruction helpers used around the model.'],
       ['ONNX Runtime Web', 'microsoft/onnxruntime', 'Runs the converted separation model on your device through WebGPU or CPU/WebAssembly.'],
       ['Essentia.js', 'MTG/essentia.js', 'The browser interface used for BPM and musical-key detection.'],
@@ -26,11 +27,12 @@ const projects = [
       ['wasm-media-encoders / LAME', 'arseneyr/wasm-media-encoders', 'Encodes MP3 audio in a local worker. WAV and MP3 are downloaded as individual audio files.'],
       ['Phosphor', 'phosphor-icons/react', 'Provides the duotone audio and interface icons selected from the 21st.dev catalogue.'],
       ['Lenis', 'darkroomengineering/lenis', 'Smooths desktop scrolling while preserving native touch and reduced-motion behavior.'],
+      ['Motion', 'motiondivision/motion', 'Animates the selected-file card with reduced-motion support.'],
     ],
   },
   {
     title: 'Build, tests & deployment',
-    description: 'Tools used to develop, verify and publish Stemify.',
+    description: 'Tools used to develop, verify and publish StemFI.',
     items: [
       ['Vite', 'vitejs/vite', 'Builds the browser application and serves the development preview.'],
       ['Vite React plugin', 'vitejs/vite-plugin-react', 'Connects the React application to the Vite build.'],
@@ -46,9 +48,11 @@ export function ExplainSources() {
   const model = MODELS.stems;
   return <section id="sources" className="explain-section explain-sources" aria-labelledby="projects-heading">
     <h2 id="projects-heading">Models, code &amp; credits</h2>
-    <p>Browse the exact model version and the projects that make the studio work.</p>
+    <p>Browse the exact model versions and the projects that make the studio work.</p>
     <ul className="explain-model-links">
-      <li><a href={`https://huggingface.co/${model.repo}/tree/${model.revision}`} target="_blank" rel="noopener noreferrer">{model.name} <ArrowUpRight size={15} aria-hidden="true" /></a></li>
+      {[model, MOBILE_VOCALS_MODEL, MDX_VOCALS_MODEL, ...SPLEETER_MODELS].map(asset => <li key={asset.id}>
+        <a href={`https://huggingface.co/${asset.repo}/tree/${asset.revision}`} target="_blank" rel="noopener noreferrer">{asset.name} <ArrowUpRight size={15} aria-hidden="true" /></a>
+      </li>)}
     </ul>
     <details>
       <summary>HTDemucs version &amp; verification</summary>

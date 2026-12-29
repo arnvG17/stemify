@@ -32,3 +32,13 @@ it('prefers an eligible audio-only stream, then uses a complete MP4 when there i
   expect((await resolveYoutubeVideo('https://www.youtube.com/watch?v=jNQXAC9IVRw', signal, true)).mediaUrl).toBe(audio);
   expect((await resolveYoutubeVideo('https://www.youtube.com/watch?v=jNQXAC9IVRw', signal, true)).mediaUrl).toBe(video);
 });
+
+it('chooses audio-only AAC ahead of Opus and progressive video', async () => {
+  const aac = 'https://video.googlevideo.com/videoplayback?mime=audio%2Fmp4&itag=140';
+  const opus = 'https://video.googlevideo.com/videoplayback?mime=audio%2Fwebm&itag=251';
+  const video = 'https://video.googlevideo.com/videoplayback?mime=video%2Fmp4&itag=18';
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ status: true, data: {
+    downloads: [{ type: 'audio', url: opus }, { type: 'video', url: video }, { type: 'audio', url: aac }],
+  } })));
+  expect((await resolveYoutubeVideo('https://www.youtube.com/watch?v=jNQXAC9IVRw', new AbortController().signal, true)).mediaUrl).toBe(aac);
+});

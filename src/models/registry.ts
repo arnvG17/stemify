@@ -18,7 +18,9 @@ export const MODELS: Record<'stems' | 'vocals', ModelDescriptor> = {
   stems: {
     ...shared, id: 'htdemucs-spectral-v1', name: 'HTDemucs · 4 stems', vocalOnly: false,
   },
-  vocals: STUDIO_VOCALS_MODEL,
+  vocals: {
+    ...shared, id: 'htdemucs-spectral-vocals-v1', name: 'HTDemucs · Vocal pair', vocalOnly: true,
+  },
 };
 export const MOBILE_VOCALS_MODEL = {
   id: 'umxhq-mobile-vocals-v1', name: 'Open-Unmix · Vocals', repo: 'MixDirective/open-unmix-umxhq-vocals-onnx',
@@ -32,11 +34,11 @@ export const MDX_VOCALS_MODEL = {
 } satisfies ModelAsset;
 const spleeter = { repo: 'csukuangfj/sherpa-onnx-spleeter-2stems', revision: '7001ba316a615cacddb3f9ef3ec416661a277e26' };
 export const SPLEETER_MODELS = [
-  { ...spleeter, id: 'spleeter-vocals-v1', name: 'Spleeter · Vocals', file: 'vocals.onnx', bytes: 39318336,
+  { ...spleeter, id: 'spleeter-vocals-v1', name: 'Spleeter vocals', file: 'vocals.onnx', bytes: 39318336,
     sha256: 'bdc16ab6bf6117ddd4842c19e80e40e2be188fc555295064d424616b0224ac97' },
-  { ...spleeter, id: 'spleeter-backing-v1', name: 'Spleeter · Backing', file: 'accompaniment.onnx', bytes: 39318343,
+  { ...spleeter, id: 'spleeter-accompaniment-v1', name: 'Spleeter backing', file: 'accompaniment.onnx', bytes: 39318343,
     sha256: '671ace17acd3720674a2bc14de32ac6292453dec20d9eb0ba4255d4ad8e3d8c0' },
-] satisfies ModelAsset[];
+] as const satisfies readonly ModelAsset[];
 export function modelUrl(model: ModelAsset): string {
   return `https://huggingface.co/${model.repo}/resolve/${model.revision}/${model.file}`;
 }

@@ -100,6 +100,19 @@ describe('hosted audio API through the Workers runtime', () => {
     expect(response.status).toBe(200);
     expect(requests.map(r => r.url)).toEqual(['https://api.samplecut.app/v1/downloads']);
   });
+  it('accepts an explicit mobile MP3 retry without client credentials and honors provider backoff', async () => {
+    const body = JSON.stringify({ url: 'https://youtu.be/jNQXAC9IVRw', encoding: 'mp3' });
+    replies.push(new Response('fixture', { headers: { 'Content-Type': 'audio/mpeg', 'X-Samplecut-Track-Duration-Sec': '19' } }),
+      new Response('busy', { status: 429, headers: { 'Retry-After': '38' } }));
+    const file = await request({ body });
+    expect(file.status).toBe(200);
+    expect(await file.text()).toBe('fixture');
+    expect(requests[0].headers.authorization).toBeUndefined();
+    const busy = await request({ body });
+    expect(busy.status).toBe(429);
+    expect(busy.headers.get('Retry-After')).toBe('38');
+    expect(requests).toHaveLength(2);
+  });
   it('tries an alternate valid audio format when the first is unavailable', async () => {
     replies.push(Response.json({ status: true, data: { downloads: [
       { type: 'audio', url: audioUrl }, { type: 'audio', url: audioUrl.replace('140', '139') },

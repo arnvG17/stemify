@@ -13,13 +13,15 @@ const appearance: Record<string, { color: string; icon: typeof Mic2 }> = {
   Instrumental: { color: '#54d68a', icon: Music2 },
 };
 interface Props {
-  result: AudioResult; mix: MixState; busy: boolean; preview?: boolean;
+  mobileCompare?: boolean; result: AudioResult; mix: MixState; busy: boolean; preview?: boolean;
   onMix: (mix: MixState) => void; onDownload: (index: number) => void;
   onPlay: () => void; onError: (message: string) => void;
 }
-export function Player({ result, mix, busy, preview, onMix, onDownload, onPlay, onError }: Props) {
+export function Player({ mobileCompare, result, mix, busy, preview, onMix, onDownload, onPlay, onError }: Props) {
   const player = useRef<Transport | undefined>(undefined), latestMix = useRef(mix);
-  latestMix.current = mix;
+  const [original, setOriginal] = useState(false);
+  const comparing = mobileCompare && original;
+  latestMix.current = comparing ? { volumes: result.tracks.map(() => 1), muted: [], solo: null } : mix;
   const [playback, setPlayback] = useState<'loading' | 'ready' | 'failed'>('loading');
   const ready = playback === 'ready';
   const [playing, setPlaying] = useState(false), [position, setPosition] = useState(0), [listening, setListening] = useState(0.7);
@@ -29,42 +31,31 @@ export function Player({ result, mix, busy, preview, onMix, onDownload, onPlay, 
     void transport.load(result.tracks, result.sampleRate, latestMix.current).then(() => {
       if (live) { transport.setMix(latestMix.current); transport.setListeningVolume(0.7); setListening(0.7); setPlayback('ready'); }
     }).catch(error => { if (live) { setPlayback('failed'); onError(String(error)); } });
-    return () => { live = false; void transport.dispose(); player.current = undefined; };
+    const timer = setInterval(() => {
+      if (!live) return;
+      setPosition(transport.position());
+      if (transport.playing && transport.position() >= transport.duration) { transport.pause(); setPlaying(false); }
+    }, 60);
+    return () => { live = false; clearInterval(timer); void transport.dispose(); player.current = undefined; };
   }, [result, onError]);
-  useEffect(() => {
-    if (!playing) return;
-    let timer: ReturnType<typeof setInterval> | undefined;
-    const update = () => {
-      const transport = player.current; if (!transport) return;
-      const current = transport.position(); setPosition(current);
-      if (current >= transport.duration) { transport.pause(); setPlaying(false); }
-    };
-    const sync = () => {
-      clearInterval(timer); timer = undefined;
-      if (!document.hidden) { update(); timer = setInterval(update, 100); }
-    };
-    const retry = setTimeout(() => {
-      const current = player.current;
-      if (result.sampleRate === 22050 && current && current.position() === 0) void current.ensurePlaying().catch(() => current.pause()).finally(() => {
-        if (player.current === current && !current.playing) setPlaying(false);
-      });
-    }, 700);
-    sync(); document.addEventListener('visibilitychange', sync);
-    return () => { clearTimeout(retry); clearInterval(timer); document.removeEventListener('visibilitychange', sync); };
-  }, [playing, result.sampleRate]);
-  useEffect(() => { player.current?.setMix(mix); }, [mix]);
+  useEffect(() => { player.current?.setMix(latestMix.current); }, [mix, comparing]);
+  useEffect(() => { setOriginal(false); }, [result, mix]);
   useEffect(() => { if (busy) { player.current?.pause(); setPlaying(false); } }, [busy]);
   const toggle = async () => {
     const transport = player.current; if (!transport) return;
-    if (transport.playing) { transport.pause(); setPosition(transport.position()); }
+    if (transport.playing) transport.pause();
     else { await transport.play(); if (player.current !== transport) return; if (transport.playing) onPlay(); }
     setPlaying(transport.playing);
   };
   const seek = (fraction: number) => { player.current?.seek(result.duration * fraction); setPosition(result.duration * fraction); };
   const gains = effectiveGains(mix);
   const audibleStems = gains.filter(gain => gain > 0).length;
-  const playerDetail = preview ? 'Tempo & pitch preview' : mix.solo !== null ? `${result.tracks[mix.solo].name} solo` : `${audibleStems} ${audibleStems === 1 ? 'stem' : 'stems'} in your mix`;
+  const playerDetail = comparing ? 'Original preview' : preview ? 'Tempo & pitch preview' : mix.solo !== null ? `${result.tracks[mix.solo].name} solo` : `${audibleStems} ${audibleStems === 1 ? 'stem' : 'stems'} in your mix`;
   return <>
+    {mobileCompare && <div className="phone-compare" role="group" aria-label="Compare playback">
+      <button disabled={busy} aria-pressed={!original} onClick={() => setOriginal(false)}>Your mix</button>
+      <button disabled={busy} aria-pressed={original} onClick={() => setOriginal(true)}>Original</button>
+    </div>}
     <div className={preview ? 'preview-lanes' : 'stem-lanes'}>
       {result.tracks.map((track, index) => {
         const { color, icon: Icon } = appearance[track.name] ?? { color: '#54d68a', icon: Music2 };

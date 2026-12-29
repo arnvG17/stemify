@@ -148,3 +148,8 @@ jobs:
             console.log('Verified ' + site + ' : ' + main + ' and ' + results.length + ' silent walkthroughs');
           }
           NODE
+
+      - name: Verify mobile downloads and separation in Chrome on production
+        if: contains(github.event.head_commit.message, '[verify-mobile]')
+        timeout-minutes: 10
+        run: node scripts/verify-mobile-production.mjs

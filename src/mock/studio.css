@@ -1,0 +1,350 @@
+@scope (.paper, body:has(> #root > .desk)) {
+/* The suite supplies the typefaces, vinyl, faders and palette. */
+.desk {
+  --yellow: #ffda75;
+  --muted: #66655f;
+  width: min(90%, 1280px);
+  margin: auto;
+  padding-bottom: 48px;
+}
+.desk :focus-visible { outline: 2px solid #5e6ad2; outline-offset: 2px }
+.desk button:hover:not(:disabled) { text-decoration: none }
+.desk button, .desk a, .row, .buttons, .identity, .utilities, .tag, .transport, .converters, .filters, .search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.desk button, .desk a { font-weight: 650; transition: background-color .18s ease-out, color .18s ease-out }
+.desk header { height: 84px; position: relative; z-index: 4 }
+.desk .wordmark { font-weight: 900; letter-spacing: -.075em; font-size: 31px; gap: 7px }
+.identity > span, .utilities a { border-left: 1px solid #cccac3; padding-left: 18px; margin-left: 10px; font-size: 18px; font-weight: 600 }
+.utilities a { border: 0; border-right: 1px solid #cccac3; padding: 0 20px 0 0; margin: 0 6px 0 0; font-size: 15px; gap: 4px }
+.utilities a:hover, .desk .back:hover, .recents button:hover, .converters button:hover, .underline { text-decoration: underline; text-underline-offset: 4px }
+.desk nav { position: absolute; left: 50%; transform: translateX(-50%); gap: 4px }
+.desk nav > div { position: relative }
+.desk nav > button, .desk nav > div > button { padding: 10px 20px; border-radius: 40px; gap: 5px }
+.desk nav > button:hover, .desk [aria-expanded="true"], .desk nav > div > button:hover, .round:hover, .option:hover { background: #eae9e3 }
+.desk .round, .desk .play, .launch {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.desk .round svg { width: 21px; height: 21px }
+.desk .mobile { display: none }
+.desk main { max-width: 1160px; margin: auto }
+.row { justify-content: space-between }
+.intro { margin: clamp(36px, 5.6vh, 70px) 0 34px; align-items: center; gap: 20px }
+.desk h1 { font-size: clamp(68px, 6.6vw, 100px); letter-spacing: -.077em; line-height: 1; font-weight: 600 }
+.desk h1 em { letter-spacing: -.045em }
+.star { margin: 0 0 .28em .12em; position: relative; display: inline-block; width: .51em; aspect-ratio: 1; transform: rotate(12deg) }
+.star, .star:before {
+  background: linear-gradient(var(--orange) 0 0) center/20% 100% no-repeat,
+    linear-gradient(var(--orange) 0 0) center/100% 20% no-repeat;
+}
+.star:before { content: ''; position: absolute; inset: 0; transform: rotate(45deg) }
+.buttons { gap: 12px; flex-wrap: wrap }
+.desk .pill {
+  padding: 0 22px;
+  height: 50px;
+  border: 1px solid #c6c5bf;
+  border-radius: 40px;
+  font-size: 16px;
+  gap: 9px;
+  justify-content: center;
+  white-space: nowrap;
+}
+.pill svg { width: 19px; height: 19px }
+.pill:hover { background: #eae9e3 }
+.desk .dark, .desk .play:hover, .desk .channel [aria-pressed=true], .launch { background: var(--ink); color: white; border-color: var(--ink) }
+.desk .dark:hover { background: #363633 }
+.tools { display: grid; grid-template-columns: repeat(3,1fr); gap: 20px }
+.desk .tool {
+  display: block;
+  position: relative;
+  container-type: inline-size;
+  overflow: hidden;
+  aspect-ratio: 1.14;
+  border-radius: 24px;
+  text-align: left;
+  isolation: isolate;
+}
+.tool0 { --color: var(--orange); background: var(--color) }
+.tool1 { --color: var(--violet); background: var(--color) }
+.tool2 { --color: var(--yellow); background: var(--color) }
+.tool3, .tool4 { --color: #b5d6ed; background: var(--color) }
+.tool-copy { position: absolute; left: 7.5%; top: 9%; font-size: max(13px, 4.2cqw); line-height: 1.35; font-weight: 550; letter-spacing: -.022em; z-index: 1; width: 73% }
+.tool-copy strong { display: block; margin-bottom: 2.2cqw; font-weight: 700; font-size: 10.1cqw; line-height: 1.05; letter-spacing: -.064em }
+.launch { position: absolute; right: 7%; top: 8.5%; width: 11.5cqw; height: 11.5cqw; transition: transform .2s ease-out }
+.launch svg { width: 54%; height: 54% }
+.tool:hover .launch { transform: rotate(45deg) }
+.tool .mixer { width: 110%; top: 48%; height: 94%; transform: rotate(-14deg) skewX(7deg); left: -4%; padding: 6cqw 8cqw }
+.tool:hover .rail:nth-child(even) .knob { translate: 0 50% }
+.tool:hover .rail:nth-child(odd) .knob { translate: 0 -50% }
+.tool .rail:before,.tool .rail:after { background: repeating-linear-gradient(#bbb 0 .28cqw, transparent .3cqw 3cqw) }
+.tool .knob { height: 19% }
+.microphone {
+  position: absolute;
+  top: 41%;
+  left: 49%;
+  width: 43cqw;
+  height: 110cqw;
+  transform-origin: 50% 20%;
+  transform: rotate(47deg);
+  filter: drop-shadow(2cqw 3cqw 2.5cqw #28154750);
+  transition: transform .2s ease-out;
+}
+.tool:hover .microphone { transform: rotate(39deg) }
+.grille {
+  position: absolute;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 31% 19%, #fff7, transparent 42%),
+    radial-gradient(circle at 46% 37%, transparent 28%, #0005 51%, #000e 69%),
+    repeating-linear-gradient(45deg, transparent 0 1.05cqw, #fff5 1.09cqw 1.24cqw),
+    repeating-linear-gradient(-45deg, transparent 0 1.05cqw, #fffa 1.09cqw 1.24cqw),
+    radial-gradient(ellipse, #080808 37%, #949392 46%, #171717 61%, #aaa 70%) 0 0 / 2.2cqw 2.2cqw;
+  box-shadow: inset .4cqw .2cqw .6cqw #fff8;
+}
+.grille i {
+  position: absolute;
+  top: 42%;
+  left: -1%;
+  width: 102%;
+  height: 12%;
+  border-radius: 50% / 35%;
+  background: linear-gradient(95deg, #434345, #ccc 7%, #666 15%, #f0eee7 30%, #969595 50%, #343434 81%, #888 95%, #222);
+  box-shadow: inset 0 .5cqw .3cqw #fff9, inset 0 -.55cqw .2cqw #0008, 0 .9cqw 1.4cqw #0007;
+}
+.handle {
+  position: absolute;
+  top: 31%;
+  height: 73%;
+  width: 57%;
+  left: 21.5%;
+  background: linear-gradient(90deg,#111, #343434 10%, #505052 23%, #29292b 44%, #111 80%, #252525);
+  clip-path: polygon(0 0,100% 0,78% 100%,22% 100%);
+}
+.handle:before { content: ''; position: absolute; inset: 0 0 80%; background: linear-gradient(#000 15%, #151517 50%, #383838 94%, #111 96%); border-bottom: 1.5cqw solid #bbb }
+.handle i { position: absolute; top: 26%; background: #111; border: .5cqw solid #525252; border-radius: 2cqw; width: 20%; left: 33%; height: 17%; box-shadow: inset .3cqw 1cqw 1cqw black }
+.handle i:before { content:''; position: absolute; inset: 10% 7% 54%; background: linear-gradient(#222,#444,#222); border-top: .7cqw solid var(--orange); border-radius: 1cqw }
+.turntable { position:absolute; inset:0 }
+.turntable .record { width: 94cqw; top: 42%; left: 4% }
+.turntable .record:before { content: ''; position: absolute; inset: 1.5%; background: repeating-radial-gradient(circle, #fff2 0 .1cqw, transparent .13cqw .47cqw); border-radius: 50% }
+.turntable .label { background: var(--violet); width: 38%; height: 38%; transform: rotate(-22deg) }
+.turntable:hover .record { transform: rotate(32deg) }
+.tonearm {
+  position: absolute;
+  width: 3.3cqw;
+  height: 60cqw;
+  right: 1%;
+  top: 33%;
+  background: linear-gradient(90deg,#222,#eee 29%,#bbb 44%,#393939 84%,#888);
+  transform: rotate(33deg);
+  filter: drop-shadow(2cqw 1cqw 1.2cqw #0009);
+  transition: transform .2s ease-out;
+}
+.turntable:hover .tonearm { transform: rotate(40deg) }
+.tonearm i { position: absolute; width: 9cqw; height: 20cqw; bottom: -9%; left: -130%; border-radius: 1.4cqw; transform: rotate(23deg); background: linear-gradient(90deg,#535353,#171717 20%,#262626 80%,#050505); border-bottom: 3cqw solid var(--orange); box-shadow: inset .4cqw .3cqw .2cqw #777 }
+.tonearm i:before { content:''; position:absolute; inset:23% 25%; border-block: 1.1cqw dotted #ddd }
+.recents { margin: 44px 0 20px }
+.desk h2 { font-size: clamp(28px, 2.45vw, 40px); line-height: 1.15; letter-spacing: -.055em; font-weight: 650; overflow-wrap: anywhere }
+.recents button, .converters button, .back { font-size: 15px }
+
+.track {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0,1.1fr) 36px 1fr 56px .73fr .48fr 38px;
+  gap: 20px;
+  border-bottom: 1px solid var(--line);
+  min-height: 86px;
+  font-size: 14px;
+}
+.desk .track-title { gap: 16px; text-align: left; min-width: 0 }
+.track-title:hover .name { text-decoration: underline }
+.album { display: block; width: 52px; height: 52px; flex: none; border-radius: 9px; box-shadow: inset 0 0 0 1px #0001 }
+.art0 { background: radial-gradient(circle at 68% 35%, #fff4c8 0 12%,transparent 13%), repeating-radial-gradient(ellipse at 100% 150%,#251934 0 6%,#ee4c22 7% 13%, #ff944d 14% 19%) bottom /100% 60% no-repeat,linear-gradient(#c33425,#ffad53) }
+.art1 { background: repeating-radial-gradient(ellipse at -10% 110%, #201e36 0 3%,transparent 4% 10%),linear-gradient(40deg,#ebcff7,#8a7dda) }
+.art2 { background: radial-gradient(ellipse at 65% 112%,#131f33 0 35%, transparent 36%), linear-gradient(155deg,transparent 50%,#446c83 51% 60%,#98bbbc 62%),linear-gradient(#68aed4,#f6e6c7) }
+.art3 { background: repeating-linear-gradient(55deg,#eca5a6 0 10%,#50171b 11% 16%) }
+.art4 { background: repeating-radial-gradient(circle at 75% 25%,#dffdab 0 6%,#214436 7% 14%) }
+.name { display: block; font-size: 17px; letter-spacing: -.025em; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left }
+.name small { margin: 3px 0 0; font-weight: 500; line-height: 1.25; font-size: 14px; letter-spacing: -.01em; text-overflow: ellipsis; overflow: hidden }
+.desk .play { border: 1px solid #cac9c2; width: 36px; height: 36px }
+.play svg:first-child { margin-left: 1px }
+.scrub { height: 44px; position: relative; width: 100%; overflow: hidden }
+.waveform { display: flex; align-items: center; height: 34px; width: 100%; gap: 1px; mask-image: linear-gradient(90deg, transparent,#000 6% 94%,transparent) }
+.waveform i { background: #74746f; min-width: 1px; border-radius: 2px; flex: 1 1 1.5px }
+.elapsed { position: absolute; inset: 0; background: var(--orange); mix-blend-mode: screen; border-right: 1px solid var(--ink) }
+.duration, .updated, .transport, .deck, .channel { font-variant-numeric: tabular-nums }
+.duration, .updated { color: var(--muted) }
+.tag { justify-self: center; padding: 7px 12px; border-radius: 40px; font-weight: 650; font-size: 13px; gap: 6px; background: color-mix(in srgb, var(--color) 24%, #f7f6f2) }
+.updated { text-align: right }
+.desk .converters { gap: 28px; margin-top: 28px }
+.filters, .search { gap: 14px; margin-bottom: 24px }
+.search { flex: 1; border-bottom: 1px solid var(--line); margin: 0; min-width: 0 }
+.search input { width: 100%; min-width: 0; background: transparent; border: none; padding: 12px 0 }
+.desk select, .sheet input { display: block; background: #f7f6f2; padding: 12px; border: 1px solid #cfcec7; border-radius: 12px }
+.desk dialog, .dropdown { background: #fcfbf8; border: 1px solid var(--line); border-radius: 24px; box-shadow: 0 20px 70px #19150c25; color: var(--ink) }
+.desk dialog { padding: 0; width: min(480px,94vw); max-height: 90dvh }
+.desk dialog::backdrop { background: #1d191641; backdrop-filter: blur(5px) }
+.sheet { padding: 28px; overflow-wrap: anywhere }
+.sheet > .row { margin-bottom: 18px }
+.desk p { margin: 16px 0; line-height: 1.5; color: #53524d }
+.desk h3 { font-size: 22px; margin: 24px 0 12px }
+.desk label { display: block; font-weight: 650; margin: 16px 0 }
+.sheet :is(select,input), .console select { width: 100%; margin-top: 8px; font-weight: 500 }
+.sheet .pill { width: 100%; margin-top: 22px }
+.dropdown { position: absolute; width: 244px; top: 48px; left: 50%; transform: translateX(-50%); padding: 10px }
+.desk .option { width: 100%; font-size: 15px; padding: 13px 10px; border-radius: 12px; gap: 12px }
+.option > svg:last-child { margin-left: auto }
+.option .name { flex: 1 }
+.option .album { width: 40px; height: 40px }
+.drop { padding: 32px 12px; justify-content: center; border: 1.5px dashed #99958b; width: 100%; border-radius: 16px; margin: 16px 0; background: #efeee8 }
+.drop:hover, .drop.dragging { background: var(--violet) }
+.wrap { overflow-wrap: anywhere }
+.desk progress { width: 100%; accent-color: var(--orange) }
+.desk .back { margin-top: 28px }
+.back + .intro { margin-top: 20px }
+.session { display: grid; grid-template-columns: .9fr 1.1fr; gap: 26px }
+.deck, .console { border-radius: 26px; padding: 32px; min-width: 0 }
+.console { border: 1px solid var(--line); background: #fffdf8 }
+.console .row button, .deck .row { font-size: 14px }
+.deck { text-align: center }
+.disc { position: relative; width: min(72%,290px); aspect-ratio: 1; margin: 28px auto; container-type: inline-size }
+.disc .record { top: 0; left: 0; width: 100%; transition: transform .25s linear }
+.disc .label { background: #f7f6f2; font-size: 3cqw }
+.deck p { color: var(--ink); margin: 6px 0 }
+.transport { justify-content: center; margin: 16px auto; gap: 24px }
+.transport .play { width: 52px; height: 52px; background: var(--ink); color: white; border: none }
+.transport .play svg { width: 21px; height: 21px }
+.desk input[type=range] { width: 100%; accent-color: var(--ink); height: 20px; cursor: pointer; margin: 12px 0 }
+.channel { padding: 16px 0; border-top: 1px solid var(--line) }
+.console > .row { margin-bottom: 20px }
+.channel b { margin-right: auto; font-size: 20px }
+.channel .row button { width: 34px; height: 34px; justify-content: center; border-radius: 10px; background: #eeede7 }
+.channel .row button[aria-pressed=true] { background: var(--ink) }
+.channel input[type=range] { accent-color: var(--orange); margin: 10px 0 }
+.channel span { min-width: 46px; text-align: right }
+.channel [data-muted=true] { opacity: .5 }
+.console h3 { margin-top: 44px }
+.console .buttons { gap: 8px }
+.console .pill { padding: 0 16px; height: 42px }
+.console .round { border: 1px solid var(--line) }
+.desk [hidden] { display: none }
+.desk [aria-current] { background: #eae9e3; color: var(--ink) }
+.desk .tracklist { background: transparent; padding: 0; border: 0; border-radius: 0; border-top: 1px solid var(--line) }
+.desk input[type=range] { padding: 0; border: none; background: transparent }
+.desk .search input, .desk .sheet label input { font-size: 16px !important; font-weight: 500 !important; margin-top: 0 }
+.desk .search input { background: transparent; border: 0 }
+.filters select { width: auto; max-width: 45% }
+.desk .option > span:nth-last-child(2) { flex-shrink: 0 }
+.desk .option .name { min-width: 0 }
+.desk .sheet .option > svg:last-child { margin-left: auto }
+.desk .sheet .option > svg:first-child { margin-left: 0 }
+
+.desk .tracklist > p { margin: 36px auto }
+
+@media (max-width: 1100px) {
+  .desk { width: 92% }
+  .desk nav > button, .desk nav > div > button { padding: 9px 13px }
+  .desk .wordmark { font-size: 26px }
+  .identity > span { font-size: 16px; margin-left: 4px; padding-left: 12px }
+  .tools { gap: 14px }
+  .track { gap: 12px; grid-template-columns: minmax(0,1fr) 36px .8fr 48px .72fr 100px 38px }
+  .session { grid-template-columns: 1fr 1fr; gap: 16px }
+  .deck, .console { padding: 24px }
+  .desk .intro h1 { font-size: 7.4vw }
+}
+@media (max-width: 880px) {
+  .utilities a { display: none }
+  .desk nav { left: 55% }
+  .desk .pill { padding: 0 16px; height: 44px; font-size: 15px }
+  .track { grid-template-columns: minmax(0,1fr) 36px .7fr 48px 138px 38px }
+  .updated { display: none }
+  .desk .tool { border-radius: 18px; aspect-ratio: 1 }
+  .tool-copy { font-size: 5cqw }
+  .tool .mixer { top: 52% }
+  .microphone { top: 49% }
+  .turntable .record { top: 50% }
+  .desk .tag { white-space: nowrap }
+  .session { grid-template-columns: 1fr }
+  .disc { width: min(54%,230px) }
+}
+@media (max-width: 720px) {
+  .desk { width: 90% }
+  .desk header { height: 68px; gap: 8px }
+  .identity > span { display: none }
+  .desk nav { left: 53% }
+  .desk nav > button, .desk nav > div > button { font-size: 14px; padding: 9px 10px }
+  .utilities { gap: 2px }
+  .intro { flex-wrap: wrap; margin: 28px 0 24px }
+  .desk .intro h1 { font-size: clamp(52px, 11vw, 76px) }
+  .tools { grid-template-columns: 1fr; gap: 12px }
+  .desk .tool { aspect-ratio: 2.2; border-radius: 20px }
+  .tool-copy { top: 12%; left: 6%; font-size: max(14px,3.4cqw); width: 48% }
+  .tool-copy strong { font-size: 7.7cqw }
+  .launch { left: 6%; bottom: 12%; top: auto; width: 8.5cqw; height: 8.5cqw }
+  .tool .mixer { top: 17%; width: 68%; height: 135%; left: 61%; padding: 4cqw; transform: rotate(-20deg) skewX(3deg) }
+  .tool .rail { background-size: .95cqw 100% }
+  .tool .rail:before,.tool .rail:after { width: 1.2cqw; background-size: auto 2cqw }
+  .tool .knob { height: 17%; border-radius: .6cqw }
+  .microphone { top: 8%; left: 66%; width: 34cqw; height: 88cqw; transform: rotate(30deg) }
+  .tool:hover .microphone { transform: rotate(25deg) }
+  .grille { background-size: auto,auto,auto,auto,1.75cqw 1.75cqw }
+  .turntable .record { width: 68cqw; left: 55%; top: 10% }
+  .tonearm { display: none }
+  .recents { margin: 32px 0 16px }
+  .track { grid-template-columns: minmax(0,1fr) 36px 42px 38px; gap: 12px; min-height: 76px }
+  .desk .scrub, .desk .tag { display: none }
+  .desk .track-title { gap: 12px }
+  .album { width: 46px; height: 46px }
+  .deck, .console { padding: 20px }
+  .desk .converters { flex-wrap: wrap; gap: 18px }
+  .desk .converters button { font-size: 14px }
+  .sheet { padding: 20px }
+}
+@media (max-width: 550px) {
+  .desk nav, .utilities > button:first-of-type { display: none }
+  .desk .mobile { display: grid }
+  .identity > span { display: inline }
+  .desk .intro h1 { font-size: 15vw }
+  .intro .buttons { width: 100%; gap: 8px; flex-wrap: nowrap }
+  .intro .pill { flex: 1; padding: 0 8px; font-size: 14px; gap: 6px }
+  .desk .tool { aspect-ratio: 2.05 }
+  .launch { width: 9cqw; height: 9cqw; bottom: 10% }
+  .tool .mixer { top: 20%; height: 124% }
+  .tool-copy { top: 11%; width: 49%; line-height: 1.22 }
+  .desk .round { width: 32px; height: 34px }
+  .deck > .row { font-size: 13px }
+  .desk .track { gap: 8px; grid-template-columns: minmax(0,1fr) 36px 36px 32px }
+  .name { font-size: 16px }
+  .desk .name small { font-size: 13px }
+  .desk h2 { font-size: 26px }
+  .desk .filters { flex-wrap: wrap }
+  .desk .filters select { max-width: 100%; width: 100% }
+  .search { flex-basis: 100% }
+  .console .buttons { font-size: 14px }
+  .console .pill { padding: 0 12px }
+  .utilities a { display: flex; padding: 0; border: 0; font-size: 13px }
+}
+@media (max-width: 380px) {
+  .utilities a { display: none }
+  .desk .tool { aspect-ratio: 1.88 }
+  .tool-copy { font-size: 13px }
+  .desk .converters { gap: 10px }
+  .desk .converters button { gap: 4px; font-size: 13px }
+  .intro .pill { font-size: 13px }
+  .desk .track-title { gap: 8px }
+  .album { width: 38px; height: 38px }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desk * { transition: none !important }
+  .disc .record { transform: none !important }
+}
+
+}

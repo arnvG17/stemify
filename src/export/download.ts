@@ -5,13 +5,17 @@ type SaveWindow = Window & { showSaveFilePicker?: (options: unknown) => Promise<
 export interface DownloadTarget { writable: WritableStream<Uint8Array>; finish(): void; }
 const urls = new Set<string>();
 export function clearDownloadUrls() { for (const url of urls) URL.revokeObjectURL(url); urls.clear(); }
+/** Async downloads can lose the original tap's user activation on phones. */
+export function needsSaveGesture() {
+  return typeof navigator !== 'undefined' && (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+}
 export function downloadSource(file: File) {
   const url = URL.createObjectURL(file); urls.add(url);
   const link = document.createElement('a'); link.href = url; link.download = file.name;
   document.body.append(link); link.click(); link.remove();
   setTimeout(() => { URL.revokeObjectURL(url); urls.delete(url); }, 60_000);
 }
-export async function prepareDownload(name: string, format: ExportFormat, wavBytes: number): Promise<DownloadTarget> {
+export async function prepareDownload(name: string, format: ExportFormat, wavBytes: number, ready?: (file: File) => void): Promise<DownloadTarget> {
   const filename = `${name}.${format}`, mime = format === 'wav' ? 'audio/wav' : 'audio/mpeg';
   if (format === 'wav' && wavBytes > 512 * 1024 * 1024) {
     const picker = (window as SaveWindow).showSaveFilePicker;
@@ -24,6 +28,12 @@ export async function prepareDownload(name: string, format: ExportFormat, wavByt
     write(chunk) { received += chunk.byteLength; if (received > 512 * 1024 * 1024) throw new Error('Download buffer limit reached. Choose MP3.'); chunks.push(chunk as Uint8Array<ArrayBuffer>); },
     abort() { chunks = []; },
   }), finish() {
+    if (ready) {
+      const file = new File(chunks, filename, { type: mime });
+      chunks = [];
+      ready(file);
+      return;
+    }
     const url = URL.createObjectURL(new Blob(chunks, { type: mime })); chunks = []; urls.add(url);
     const a = document.createElement('a'); a.href = url; a.download = filename; a.click();
     setTimeout(() => { URL.revokeObjectURL(url); urls.delete(url); }, 60_000);

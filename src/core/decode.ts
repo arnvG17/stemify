@@ -1,11 +1,27 @@
 import { parseBlob } from 'music-metadata';
-import { MAX_DURATION, MAX_FILE_BYTES, MOBILE_VOCAL_SAMPLE_RATE } from './types';
+import { MAX_DURATION, MAX_FILE_BYTES, MOBILE_VOCAL_SAMPLE_RATE, SPLEETER_SAMPLE_RATE } from './types';
+
+export class AudioDecodeUnavailable extends Error {}
+
+type AudioGlobals = typeof globalThis & { webkitOfflineAudioContext?: typeof OfflineAudioContext };
+
+export function offlineAudioContext() {
+  return globalThis.OfflineAudioContext ?? (globalThis as AudioGlobals).webkitOfflineAudioContext;
+}
+
+function offlineContext(channels: number, frames: number, sampleRate: number) {
+  const Context = offlineAudioContext();
+  if (!Context) throw new AudioDecodeUnavailable('Audio decoding is unavailable in this browser.');
+  try { return new Context(channels, frames, sampleRate); }
+  catch { throw new AudioDecodeUnavailable('This browser could not initialize its audio decoder.'); }
+}
+
 /** Resample only the representative analysis excerpt, never the full source. */
 export async function analysisExcerpt(channels: Float32Array[], sampleRate: number): Promise<Float32Array[]> {
   const length = Math.min(channels[0].length, sampleRate * 90), offset = Math.floor((channels[0].length - length) / 2);
   const excerpt = channels.map(channel => channel.slice(offset, offset + length));
   if (sampleRate === 44100) return excerpt;
-  const context = new OfflineAudioContext(channels.length, Math.max(1, Math.round(length * 44100 / sampleRate)), 44100);
+  const context = offlineContext(channels.length, Math.max(1, Math.round(length * 44100 / sampleRate)), 44100);
   const buffer = context.createBuffer(channels.length, length, sampleRate);
   excerpt.forEach((channel, i) => buffer.copyToChannel(channel as Float32Array<ArrayBuffer>, i));
   const source = context.createBufferSource(); source.buffer = buffer; source.connect(context.destination); source.start();
@@ -34,15 +50,15 @@ export async function readMetadata(file: File, limits?: { maxDuration: number; m
 export type SongInfo = Awaited<ReturnType<typeof readMetadata>>;
 export class AudioDecodeError extends Error {}
 
-export async function decode(file: File, mode: boolean | 'mobile-vocals' | 'convert-mp3' = true, limits?: { maxDuration: number; maxFileBytes: number }, info?: SongInfo) {
+export async function decode(file: File, mode: boolean | 'mobile-vocals' | 'convert-mp3' | 'spleeter' = true, limits?: { maxDuration: number; maxFileBytes: number }, info?: SongInfo) {
   const { duration, sourceRate, maxDuration } = info ?? await readMetadata(file, limits);
-  const mobileVocals = mode === 'mobile-vocals';
-  const rate = mobileVocals ? MOBILE_VOCAL_SAMPLE_RATE : mode ? 44100 : sourceRate;
+  const mobileVocals = mode === 'mobile-vocals' || mode === 'spleeter';
+  const rate = mode === 'spleeter' ? SPLEETER_SAMPLE_RATE : mobileVocals ? MOBILE_VOCAL_SAMPLE_RATE : mode ? 44100 : sourceRate;
   if (duration * rate * 2 * 4 > 1024 ** 3) throw new Error('This decoded file exceeds the audio memory budget. Choose a shorter recording.');
-  const context = new OfflineAudioContext(2, 1, rate);
+  const context = offlineContext(2, 1, rate);
   let buffer: AudioBuffer;
   try { buffer = await context.decodeAudioData(await file.arrayBuffer()); }
-  catch { throw new AudioDecodeError('Your browser could not decode this recording. Try an uncompressed WAV, MP3 or FLAC file.'); }
+  catch { throw new AudioDecodeUnavailable('Your browser could not decode this recording. Try an uncompressed WAV, MP3 or FLAC file.'); }
   if (!buffer.length || buffer.duration > maxDuration + 0.01 || buffer.numberOfChannels > 2) throw new Error('Decoded audio exceeds this device\'s duration or channel limits. Choose a shorter clip.');
   const channels = Array.from({ length: buffer.numberOfChannels }, (_, index) => {
     // Conversion and phone separation own these channels. No playback source references the decoded buffer.

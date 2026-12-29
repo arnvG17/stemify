@@ -1,10 +1,6 @@
-import { createRoot } from 'react-dom/client';
-import { App } from './ui/App';
-import './ui/styles.css';
-import './ui/responsive.css';
-import './ui/light.css';
-import './ui/landing.css';
-import './ui/studio-layout.css';
-import { IconContext } from '@phosphor-icons/react';
-import { InertialScroll } from './ui/InertialScroll';
-createRoot(document.getElementById('root')!).render(<IconContext.Provider value={{ weight: 'duotone' }}><InertialScroll /><App /></IconContext.Provider>);
+const path = location.pathname.replace(/\.html$/, '');
+if (['/studio', '/explain'].includes(path)) {
+  void import('./studio');
+} else {
+  void import('./suite');
+}

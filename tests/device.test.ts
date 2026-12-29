@@ -50,7 +50,7 @@ it('keeps the desktop route and never selects the full model on an Android GPU',
   expect(planDevice(desktop, 'auto', false, 'vocals').compactVocalModel).toBeUndefined();
   const phone = { ...desktop, mobile: true };
   expect(planDevice({ ...phone, memoryGiB: 1 }, 'auto', false, 'vocals').allowed).toBe(false);
-  expect(planDevice(phone, 'webgpu', false, 'vocals')).toMatchObject({ backend: 'wasm', compactVocalModel: 'open-unmix-clean' });
+  expect(planDevice(phone, 'webgpu', false, 'vocals')).toMatchObject({ backend: 'wasm', compactVocalModel: 'spleeter' });
   expect(planDevice(phone, 'auto', false, 'vocals', 'open-unmix-clean').compactVocalModel).toBe('open-unmix-clean');
   expect(planDevice(phone, 'auto', false, 'stems').compactVocalModel).toBeUndefined();
 });

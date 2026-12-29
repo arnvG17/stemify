@@ -1,0 +1,125 @@
+@scope (.portal, .desk, .sleeve) {
+.record {
+  position: absolute;
+  width: 99cqw;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  left: 10%;
+  top: 41%;
+  background: repeating-radial-gradient(circle, #ffffff21 0 0.12cqw, transparent 0.17cqw 0.58cqw),
+    repeating-radial-gradient(circle, transparent 0 8cqw, #0009 8.2cqw 8.7cqw),
+    conic-gradient(
+      from 36deg,
+      #111,
+      #343437 8%,
+      #080808 15%,
+      #141414 25%,
+      #4b4b4e 36%,
+      #0a0a0b 44%,
+      #151516 57%,
+      #464648 66%,
+      #0b0b0d 77%,
+      #303034 87%,
+      #111
+    );
+  box-shadow:
+    0 1cqw 3cqw #26194766,
+    inset 0 0 0 0.6cqw #121214,
+    inset 0 0 0 0.82cqw #545456;
+  display: grid;
+  place-items: center;
+  transition: transform 1.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.label {
+  border-radius: 50%;
+  width: 34%;
+  height: 34%;
+  background: var(--violet);
+  display: grid;
+  justify-items: center;
+  align-content: space-evenly;
+  box-shadow: 0 0 0 1cqw #0c0c0e;
+  transform: rotate(18deg);
+  font-size: 2.4cqw;
+}
+.label div {
+  background: #131315;
+  width: 2.6cqw;
+  height: 2.6cqw;
+  border-radius: 50%;
+}
+.label svg {
+  width: 7cqw;
+  height: 7cqw;
+}
+.violet:hover .record {
+  transform: rotate(38deg);
+}
+.mixer {
+  display: flex;
+  justify-content: space-between;
+  position: absolute;
+  left: -8%;
+  top: 43%;
+  width: 118%;
+  height: 90%;
+  padding: 5cqw 9cqw;
+  transform: rotate(-13deg) skewX(8deg);
+  background: linear-gradient(112deg, #313131, #121213 61%, #252526);
+  border-radius: 5cqw;
+  box-shadow:
+    inset 0 0.36cqw 0.25cqw #777,
+    0 -1cqw 4cqw #58160342;
+}
+.rail {
+  width: 17%;
+  position: relative;
+  background: linear-gradient(#111, #050505) center/1.6cqw 100% no-repeat;
+}
+.rail:before,
+.rail:after {
+  content: '';
+  position: absolute;
+  width: 2.5cqw;
+  left: 15%;
+  top: 2%;
+  height: 92%;
+  background: repeating-linear-gradient(#aaa 0 0.21cqw, transparent 0.24cqw 3cqw);
+}
+.rail:after {
+  left: auto;
+  right: 15%;
+}
+.knob {
+  position: absolute;
+  left: 7%;
+  width: 86%;
+  height: 22%;
+  z-index: 1;
+  background: linear-gradient(#f7f5eb, #b9b9b5 15%, #f8f7f0 45%, #aaa 48%, #eee 56%, #b6b5b1 90%, #eee);
+  border-radius: 1cqw;
+  box-shadow:
+    0 1.2cqw #65645f,
+    0 2cqw 1cqw #000b;
+  transition: translate 0.45s;
+}
+.knob div {
+  position: absolute;
+  top: 46%;
+  width: 100%;
+  height: 6%;
+  background: #1d1b1b;
+}
+.rail:nth-child(3) .knob {
+  background: linear-gradient(#ff9a70, #df461e 21%, #ff855e 45%, #e84416 53%, #ff724b);
+  box-shadow:
+    0 1.2cqw #862509,
+    0 2cqw 1cqw #000c;
+}
+.orange:hover .rail:nth-child(even) .knob {
+  translate: 0 -70%;
+}
+.orange:hover .rail:nth-child(odd) .knob {
+  translate: 0 45%;
+}
+}

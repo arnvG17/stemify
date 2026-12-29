@@ -75,14 +75,14 @@ export function BrowserPipeline() {
   const cached = visit === 'cached';
   const steps: Step[] = [
     { title: cached ? 'Start with a saved model' : 'Fetch the trained model', description: cached ? 'The browser finds the saved model in local storage and checks its integrity again. A valid copy skips the model download.' : `Hugging Face serves a pinned ONNX model file (${modelMiB} MiB). The browser requests it when you first need to separate audio.` },
-    { title: 'Verify the file', description: 'Stemify checks the byte count and SHA-256 fingerprint. A verified download can be kept in browser storage and reused on later visits.' },
+    { title: 'Verify the file', description: 'StemFI checks the byte count and SHA-256 fingerprint. A verified download can be kept in browser storage and reused on later visits.' },
     { title: 'Load the browser engine', description: 'The site serves the large WebAssembly engine in two pieces. The browser reassembles and verifies the engine, then ONNX Runtime Web loads the model.' },
     { title: 'Connect it to the audio', description: 'A background Web Worker opens an inference session with the verified model and runtime. Your audio is decoded into samples on your device and sent to that session in sections.' },
     { title: device === 'gpu' ? 'Run on your GPU via WebGPU' : 'Run on your CPU via WebAssembly', description: device === 'gpu' ? 'A compatible graphics chip performs many calculations in parallel. The resulting stems stay in browser memory for playback and export.' : 'The CPU can execute the same HTDemucs graph through WebAssembly when GPU processing is unavailable or CPU is selected. The results stay on your device.' },
   ];
   return <section className="diagram-panel model-diagram" aria-label="Interactive browser model diagram">
     <header className="diagram-header">
-      <div><h3>From the internet to your device</h3><p>Four-stem example. Change the conditions or select a stage.</p></div>
+      <div><h3>From the internet to your device</h3><p>Change the conditions or select a stage.</p></div>
       <div className="diagram-options">
         <Choice label="Model cache state" value={visit} options={[{ value: 'first', label: 'First use' }, { value: 'cached', label: 'Model cached' }]} onChange={value => { setVisit(value); flow.select(0); }} />
         <Choice label="Processing device" value={device} options={[{ value: 'gpu', label: 'GPU' }, { value: 'cpu', label: 'CPU' }]} onChange={value => { setDevice(value); flow.select(4); }} />
@@ -94,7 +94,7 @@ export function BrowserPipeline() {
         <span className="diagram-zone-label">Online</span>
         <div className="model-lanes">
           <Node index={0} flow={flow} icon={<CloudArrowDown size={25} />} title="Hugging Face" subtitle={cached ? 'Model download skipped' : `HTDemucs · ${modelMiB} MiB`} className={cached ? 'is-bypassed' : ''} />
-          <Node index={2} flow={flow} icon={<CloudArrowDown size={25} />} title="Stemify hosting" subtitle="WebAssembly · 2 files" />
+          <Node index={2} flow={flow} icon={<CloudArrowDown size={25} />} title="StemFI hosting" subtitle="WebAssembly · 2 files" />
         </div>
         <div className="model-lanes model-transfer">
           <Connector active={!cached && flow.active === 0} skipped={cached} label={cached ? 'No model download' : 'Model download'} />
@@ -163,7 +163,7 @@ const separationSteps: Step[] = [
   { title: 'Decode a section of the song', description: 'First the browser decodes the file into 44,100 samples per second, per stereo channel and adjusts their scale. HTDemucs works with about 7.8 seconds of those samples at a time.' },
   { title: 'Look at the sound in two ways', description: 'The waveform records how the signal changes over time. The spectrogram shows where sound energy appears at different frequencies. HTDemucs receives both representations.' },
   { title: 'Predict the individual sources', description: 'Two encoders turn the time and frequency views into learned features. A transformer helps the branches exchange information and use context. The network then predicts each source in both views.' },
-  { title: 'Rebuild four playable tracks', description: 'Stemify converts the frequency prediction back into a waveform, adds the waveform prediction for each source, blends the shared edges between sections and restores the original signal scale.' },
+  { title: 'Rebuild four playable tracks', description: 'StemFI converts the frequency prediction back into a waveform, adds the waveform prediction for each source, blends the shared edges between sections and restores the original signal scale.' },
 ];
 
 function BranchConnector({ active, merge = false }: { active: boolean; merge?: boolean }) {
@@ -176,7 +176,7 @@ function BranchConnector({ active, merge = false }: { active: boolean; merge?: b
 export function SeparationPipeline() {
   const flow = useWalkthrough(separationSteps.length);
   return <section className="diagram-panel separation-diagram" aria-label="Interactive separation diagram">
-    <header className="diagram-header"><div><h3>Inside HTDemucs</h3><p>Select a stage to see what Stemify calculates.</p></div></header>
+    <header className="diagram-header"><div><h3>Inside HTDemucs</h3><p>Select a stage to see what StemFI calculates.</p></div></header>
     <WalkthroughControls flow={flow} steps={separationSteps} />
     <div className="separation-map">
       <Node flow={flow} index={0} icon={<FileAudio size={26} />} title="Decoded audio" subtitle="Stereo audio samples" />
@@ -239,8 +239,8 @@ type RouteStep = Step & { from: number; to: number; label: string; kind: 'reques
 
 const audioRoute: RouteStep[] = [
   { from: 0, to: 1, label: 'Public YouTube link', kind: 'request', title: 'Look up the audio', description: 'The browser requests available media links through the keyless Prexzy API.' },
-  { from: 1, to: 0, label: 'Available audio links', kind: 'request', title: 'Choose a compatible source', description: 'Stemify prefers an audio-only stream when available, otherwise a complete MP4 containing audio.' },
-  { from: 0, to: 2, label: 'Selected media address', kind: 'request', title: 'Request audio through Stemify', description: 'The Worker validates the media address, format, and size limits.' },
+  { from: 1, to: 0, label: 'Available audio links', kind: 'request', title: 'Choose a compatible source', description: 'StemFI prefers an audio-only stream when available, otherwise a complete MP4 containing audio.' },
+  { from: 0, to: 2, label: 'Selected media address', kind: 'request', title: 'Request audio through StemFI', description: 'The Worker validates the media address, format, and size limits.' },
   { from: 2, to: 3, label: 'Retrieve source audio', kind: 'request', title: 'Retrieve permitted media', description: 'The Worker retrieves the original media bytes from the validated YouTube CDN address.' },
   { from: 3, to: 2, label: 'Source media bytes', kind: 'media', title: 'Receive the media', description: 'The Worker checks response type and stream limits without converting the media.' },
   { from: 2, to: 0, label: 'Stream to browser', kind: 'media', title: 'Receive the complete audio source', description: 'The browser checks the transfer length, decodes the audio and verifies its duration.' },
@@ -249,11 +249,11 @@ const audioRoute: RouteStep[] = [
 
 const videoRoute: RouteStep[] = [
   { from: 0, to: 1, label: 'Public YouTube link', kind: 'request', title: 'Look up the video', description: 'Your browser sends the public video URL to Prexzy APIs and requests available download links.' },
-  { from: 1, to: 0, label: 'Available media links', kind: 'request', title: 'Choose a complete MP4', description: 'Stemify selects a YouTube CDN link that already contains both H.264 video and AAC audio. Video-only formats are excluded.' },
-  { from: 0, to: 2, label: 'Selected MP4 address', kind: 'request', title: 'Request the file through Stemify', description: 'The browser passes the selected media address and title to the Cloudflare Worker. The Worker validates the address and format.' },
+  { from: 1, to: 0, label: 'Available media links', kind: 'request', title: 'Choose a complete MP4', description: 'StemFI selects a YouTube CDN link that already contains both H.264 video and AAC audio. Video-only formats are excluded.' },
+  { from: 0, to: 2, label: 'Selected MP4 address', kind: 'request', title: 'Request the file through StemFI', description: 'The browser passes the selected media address and title to the Cloudflare Worker. The Worker validates the address and format.' },
   { from: 2, to: 3, label: 'Request MP4 file', kind: 'request', title: 'Retrieve the original media', description: 'The Worker requests the actual MP4 bytes from the YouTube media CDN. It checks redirect destinations and enforces file limits.' },
   { from: 3, to: 2, label: 'Video + audio bytes', kind: 'media', title: 'Receive the MP4', description: 'The CDN sends a progressive MP4 containing both the video track and soundtrack. The Worker verifies the response type while streaming it.' },
-  { from: 2, to: 0, label: 'Stream complete MP4', kind: 'media', title: 'Transfer to the browser', description: 'The browser receives the actual MP4 file through Stemify and checks the stream length.' },
+  { from: 2, to: 0, label: 'Stream complete MP4', kind: 'media', title: 'Transfer to the browser', description: 'The browser receives the actual MP4 file through StemFI and checks the stream length.' },
   { from: 0, to: 0, label: 'Verify & save', kind: 'local', title: 'Verify both media tracks', description: 'The browser reads the file metadata and confirms it has both video and audio tracks and a supported duration. The original MP4 can then be saved.' },
 ];
 
@@ -262,7 +262,7 @@ export function YouTubePipeline() {
   const audio = format === 'mp3';
   const route = audio ? audioRoute : videoRoute;
   const flow = useWalkthrough(route.length);
-  const lanes = ['Browser', 'Prexzy APIs', 'Stemify Worker', 'YouTube CDN'];
+  const lanes = ['Browser', 'Prexzy APIs', 'StemFI Worker', 'YouTube CDN'];
   return <section className="diagram-panel youtube-diagram" aria-label="Interactive YouTube download diagram">
     <header className="diagram-header"><div><h3>Follow the request</h3><p>Two formats, two different routes.</p></div><Choice label="Download format" value={format} options={[{ value: 'mp3', label: 'MP3' }, { value: 'mp4', label: 'MP4' }]} onChange={value => { setFormat(value); flow.select(0); }} /></header>
     <WalkthroughControls flow={flow} steps={route} />

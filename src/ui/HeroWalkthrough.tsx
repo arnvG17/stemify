@@ -99,6 +99,8 @@ export function HeroWalkthrough({ allowAutoPlay, renderFrame, className, tool = 
   const reducedMotion = useSyncExternalStore(subscribeMotion, reducedMotionEnabled, () => true);
   const video = useRef<HTMLVideoElement>(null);
   const [unavailable, setUnavailable] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [playing, setPlaying] = useState(false);
   const [visibility, setVisibility] = useState(0);
 
   useEffect(() => {
@@ -118,7 +120,7 @@ export function HeroWalkthrough({ allowAutoPlay, renderFrame, className, tool = 
     const player = video.current;
     if (!player) return;
     const sync = () => {
-      if (visibility < .4 || document.hidden || !allowAutoPlay || reducedMotion || saveData) {
+      if (visibility < .4 || document.hidden || paused || !allowAutoPlay || reducedMotion || saveData) {
         player.pause();
       } else {
         void player.play().catch(() => {});
@@ -127,7 +129,7 @@ export function HeroWalkthrough({ allowAutoPlay, renderFrame, className, tool = 
     sync();
     document.addEventListener('visibilitychange', sync);
     return () => document.removeEventListener('visibilitychange', sync);
-  }, [allowAutoPlay, reducedMotion, saveData, visibility]);
+  }, [allowAutoPlay, reducedMotion, saveData, visibility, paused]);
 
   // Browsers may accept a WebM source and fail only after the first frame.
   // In that case native source selection has already finished.
@@ -135,7 +137,7 @@ export function HeroWalkthrough({ allowAutoPlay, renderFrame, className, tool = 
     const player = video.current;
     if (!player || !player.error) return;
     if (!player.hasAttribute('src') && player.currentSrc === new URL(walkthrough.webm, location.href).href) {
-      const resume = allowAutoPlay && !reducedMotion && !saveData && visibility >= .4;
+      const resume = !paused && allowAutoPlay && !reducedMotion && !saveData && visibility >= .4;
       player.src = walkthrough.video;
       if (resume && !document.hidden) void player.play().catch(() => {});
       return;
@@ -146,7 +148,7 @@ export function HeroWalkthrough({ allowAutoPlay, renderFrame, className, tool = 
   const screen = <video
     ref={video} poster={walkthrough.poster} playsInline loop muted controls={false} disablePictureInPicture disableRemotePlayback preload={saveData ? 'none' : 'metadata'}
     aria-label={walkthrough.description}
-    onPlay={() => setUnavailable(false)} onError={recoverPlayback}
+    onPlay={() => { setUnavailable(false); setPlaying(true); }} onPause={() => setPlaying(false)} onError={recoverPlayback}
   >
     <source src={walkthrough.webm} type="video/webm" />
     <source src={walkthrough.video} type="video/mp4" onError={() => setUnavailable(true)} />
@@ -156,6 +158,14 @@ export function HeroWalkthrough({ allowAutoPlay, renderFrame, className, tool = 
     <section className={`hero-walkthrough${className ? ` ${className}` : ''}`} aria-labelledby={titleId}>
       <header className="walkthrough-toolbar">
         <h2 id={titleId}>{walkthrough.title}</h2>
+        <button type="button" className="icon-button" aria-label={playing ? 'Pause walkthrough' : 'Play walkthrough'}
+          onClick={() => {
+            const player = video.current;
+            if (!player) return;
+            setPaused(playing);
+            if (playing) player.pause();
+            else void player.play().catch(() => setUnavailable(true));
+          }}>{playing ? 'Pause' : 'Play'}</button>
       </header>
       {renderFrame ? renderFrame(screen) : screen}
       {unavailable && <p className="walkthrough-status" role="status">The walkthrough couldn’t play. Press play to try again.</p>}

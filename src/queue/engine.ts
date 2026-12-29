@@ -24,7 +24,7 @@ export const validTempo = (settings: Settings) => settings.bpmDetected && Number
 
 /** Owns exactly one source and one processed result. No background song queue. */
 export class ProcessingEngine {
-  private snapshot: Snapshot = { extraIsolation: true, vocalModel: 'auto', tool: 'stems', settings: settingsForTool('stems'), revision: 0, heardRevision: null, mix: emptyMix(), dirty: false, operation: null, progress: 0, detail: '', error: '' };
+  private snapshot: Snapshot = { extraIsolation: false, vocalModel: 'auto', tool: 'stems', settings: settingsForTool('stems'), revision: 0, heardRevision: null, mix: emptyMix(), dirty: false, operation: null, progress: 0, detail: '', error: '' };
   private listeners = new Set<() => void>();
   private decoded?: Awaited<ReturnType<typeof decode>>;
   private worker?: Worker;
@@ -133,8 +133,6 @@ export class ProcessingEngine {
     this.check(token); clearTimeout(this.idle);
     this.worker ??= command.type === 'run' && command.vocalModel
       ? new Worker(new URL('../workers/mobile-vocals.worker.ts', import.meta.url), { type: 'module' })
-      : command.type === 'run' && command.tool === 'vocals' && command.settings.backend === 'wasm'
-      ? new Worker(new URL('../workers/vocals.worker.ts', import.meta.url), { type: 'module' })
       : new Worker(new URL('../workers/processing.worker.ts', import.meta.url), { type: 'module' });
     const worker = this.worker;
     return new Promise((resolve, reject) => {
@@ -286,7 +284,7 @@ export class ProcessingEngine {
       return false;
     }
   }
-  async separate() {
+  async separate(stronger = false) {
     const { file, tool, settings } = this.snapshot; if (!file || tool === 'tempo') return;
     const token = this.begin('separating');
     this.decoded = undefined; this.emit({ result: undefined, mix: emptyMix(), detail: 'Reading your audio…' });
@@ -296,7 +294,7 @@ export class ProcessingEngine {
       if (!plan.allowed) throw new Error(plan.reason);
       markRun(true);
       this.emit({ stage: 'decoding', serverBusy: false, progress: 0 });
-      const decoding = info ? decode(file, 'mobile-vocals', plan, info) : decode(file, true, plan);
+      const decoding = info ? decode(file, plan.compactVocalModel === 'spleeter' ? 'spleeter' : 'mobile-vocals', plan, info) : decode(file, true, plan);
       const audio = await (plan.capabilities.mobile ? withDeadline(decoding, 45_000, 'This browser stopped responding while reading the audio. Try a local WAV or MP3 file.') : decoding);
       this.check(token);
       if (audio.channels[0].length * 8 * (tool === 'stems' ? 4 : 2) > Math.min(MAX_RESULT_BYTES, plan.maxResultBytes)) throw new Error('This result exceeds this device\'s audio memory budget. Choose a shorter song.');
@@ -304,7 +302,7 @@ export class ProcessingEngine {
       const event = await this.request({ type: 'run', id: crypto.randomUUID(), tool, channels: audio.channels, sampleRate: audio.sampleRate,
         settings: { ...settingsForTool(tool, settings), backend: plan.backend, lowMemory: plan.lowMemory },
         vocalModel: plan.compactVocalModel,
-        ...(plan.compactVocalModel ? { checkpoint: checkpointKey(), extraIsolation: this.snapshot.extraIsolation, targetMs, automatic: this.snapshot.vocalModel === 'auto' } : {}),
+        ...(plan.compactVocalModel ? { stronger, checkpoint: checkpointKey(), extraIsolation: this.snapshot.extraIsolation, targetMs, automatic: this.snapshot.vocalModel === 'auto' } : {}),
         ...(plan.capabilities.mobile ? { mobile: true } : {}) }, token);
       this.check(token); const raw = this.resultFrom(event, file.name);
       const order = tool === 'stems' ? ['Vocals', 'Drums', 'Bass', 'Other'] : ['Vocals', 'Instrumental'];
@@ -339,11 +337,11 @@ export class ProcessingEngine {
       this.emit({ detail: `${plan.label} · ${plan.backend === 'webgpu' ? 'GPU' : 'CPU'} · Reading your audio…` });
       try { await runAttempt(plan); }
       catch (error) {
-        if (info && plan.compactVocalModel === 'blend' && this.snapshot.vocalModel === 'auto'
-          && this.snapshot.stage !== 'decoding' && !(error instanceof TooSlow) && !(error instanceof MemoryPressureError)) {
+        if (info && (plan.compactVocalModel === 'blend' || plan.compactVocalModel === 'spleeter') && this.snapshot.vocalModel === 'auto'
+          && (this.snapshot.stage !== 'decoding' || error instanceof MemoryPressureError) && !(error instanceof TooSlow)) {
           this.check(token); this.release();
           const light = planDevice(plan.capabilities, 'wasm', this.recovering, tool, 'open-unmix-clean');
-          this.emit({ devicePlan: light, fallback: 'The second model could not finish.' });
+          this.emit({ devicePlan: light, fallback: 'Retrying with a smaller model.' });
           targetMs = undefined;
           await runAttempt(light);
           return;
@@ -370,7 +368,26 @@ export class ProcessingEngine {
       }); else await run();
     } catch (error) { this.fail(error, token); }
   }
-  async download(format: ExportFormat, trackIndex?: number) {
+  async preparePair(ready: (file: File) => void) {
+    const { result, devicePlan, tool, operation } = this.snapshot;
+    if (!result || operation || tool !== 'vocals' || !devicePlan?.capabilities.mobile) return;
+    const token = this.begin('encoding');
+    const controller = new AbortController();
+    this.outputAbort = controller;
+    try {
+      this.emit({ detail: 'Packing both WAV files.' });
+      const { packPair } = await import('../export/pair');
+      this.check(token);
+      const file = await packPair(result, controller.signal, progress => {
+        if (token === this.generation) this.emit({ progress });
+      });
+      this.check(token);
+      ready(file);
+      this.emit({ operation: null, progress: 1, detail: 'ZIP ready.' });
+    } catch (error) { this.fail(error, token); }
+    finally { if (this.outputAbort === controller) this.outputAbort = undefined; }
+  }
+  async download(format: ExportFormat, trackIndex?: number, ready?: (file: File) => void) {
     const snapshot = this.snapshot, { file, settings } = snapshot;
     if (!file || !snapshot.result || snapshot.operation) return;
     if (snapshot.tool === 'tempo' && snapshot.heardRevision !== snapshot.revision) { this.setNotice('Play the latest preview before downloading.'); return; }
@@ -382,7 +399,7 @@ export class ProcessingEngine {
       if (samples * 8 > MAX_RESULT_BYTES) throw new Error('This rendered result exceeds the audio memory budget. Choose a shorter song or faster tempo.');
       const label = trackIndex === undefined ? snapshot.tool === 'tempo' ? 'Processed' : 'Mix' : snapshot.result.tracks[trackIndex].name;
       // Open large-file pickers while the download click still has user activation.
-      target = await prepareDownload(exportName(file.name, label), format, samples * 8 + 58); this.check(token);
+      target = await prepareDownload(exportName(file.name, label), format, samples * 8 + 58, ready); this.check(token);
       let result = snapshot.result;
       if (snapshot.tool === 'tempo') {
         if (!this.decoded) throw new Error('Reload the source audio to render it.');

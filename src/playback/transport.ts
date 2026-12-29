@@ -15,6 +15,10 @@ export class Transport {
   volumes: number[] = [];
   muted = new Set<number>();
   soloed = new Set<number>();
+  async resume() {
+    this.context ??= new AudioContext();
+    await this.context.resume();
+  }
   async load(tracks: Track[], sampleRate: number, mix?: MixState) {
     this.clear();
     const generation = this.generation;
@@ -52,12 +56,6 @@ export class Transport {
       const source = this.context!.createBufferSource(); source.buffer = buffer; source.connect(this.gains[index]); source.start(this.startedAt, this.offset); return source;
     });
     this.playing = true;
-  }
-  async ensurePlaying() {
-    const context = this.context;
-    if (!context || !this.playing || context.state !== 'suspended') return;
-    await context.resume();
-    if (context === this.context && context.state === 'suspended') this.pause();
   }
   pause() {
     this.playRequest++;

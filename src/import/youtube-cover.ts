@@ -1,5 +1,6 @@
 import { ID3Writer } from 'browser-id3-writer';
 import { normalizeYoutubeUrl } from './youtube';
+import { checkAbort, withAbortTimeout } from '../core/abort';
 
 export function youtubeThumbnail(url: string): string | undefined {
   try { return '/api/youtube/thumbnail?id=' + new URL(normalizeYoutubeUrl(url)).searchParams.get('v'); }
@@ -10,11 +11,13 @@ export function youtubeThumbnail(url: string): string | undefined {
 export async function addYoutubeCover(file: File, url: string, signal: AbortSignal): Promise<File> {
   const thumbnail = youtubeThumbnail(url);
   if (!thumbnail) throw new Error('Choose a YouTube video before adding cover art.');
-  const response = await fetch(thumbnail, { signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]), credentials: 'same-origin' });
-  if (!response.ok || response.headers.get('Content-Type')?.split(';')[0] !== 'image/jpeg') { await response.body?.cancel(); throw new Error('The video thumbnail could not be loaded. Try downloading again.'); }
-  const cover = await response.arrayBuffer();
+  const cover = await withAbortTimeout(signal, 15_000, async timed => {
+    const response = await fetch(thumbnail, { signal: timed, credentials: 'same-origin' });
+    if (!response.ok || response.headers.get('Content-Type')?.split(';')[0] !== 'image/jpeg') { await response.body?.cancel(); throw new Error('The video thumbnail could not be loaded. Try downloading again.'); }
+    return response.arrayBuffer();
+  });
   if (!cover.byteLength || cover.byteLength > 2 * 1024 * 1024) throw new Error('The video thumbnail could not be loaded. Try downloading again.');
-  signal.throwIfAborted();
+  checkAbort(signal);
   const writer = new ID3Writer(new ArrayBuffer(0));
   writer.setFrame('TIT2', file.name.replace(/\.mp3$/i, ''))
     .setFrame('WOAS', normalizeYoutubeUrl(url))
@@ -28,6 +31,6 @@ export async function addYoutubeCover(file: File, url: string, signal: AbortSign
     offset = 10 + header.slice(6).reduce((size, value) => size * 128 + value, 0) + (header[3] === 4 && (header[5] & 16) ? 10 : 0);
     if (offset >= file.size) throw new Error('The MP3 transfer stopped early. Try the link again.');
   }
-  signal.throwIfAborted();
+  checkAbort(signal);
   return new File([tag, file.slice(offset)], file.name, { type: 'audio/mpeg', lastModified: file.lastModified });
 }

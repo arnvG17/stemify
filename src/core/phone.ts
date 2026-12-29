@@ -26,11 +26,14 @@ export function phoneChoice(device: DeviceCapabilities, info: SongInfo, selectio
     file * 2 + audio * (1 + sourceRate / 22050), file + audio * 2 + heap, file + audio * 4);
   const automatic = selection === 'auto';
   const blendFits = ram >= 4 && device.cores >= 4 && !interrupted && peak(390) <= budget;
-  const blendRate = speed('blend');
   const target = timeTarget(duration);
-  const useBlend = blendFits && (blendRate === undefined ? ram >= 6 && duration <= 300 : duration * blendRate + 8 <= target);
-  const model: CompactVocalModel = automatic ? useBlend ? 'blend' : 'open-unmix-clean' : selection;
-  const allowed = model === 'blend' ? blendFits : peak(model === 'mdx23c' ? 320 : 205) <= budget;
+  // Spleeter uses two full-rate PCM buffers plus two ONNX sessions.
+  const peakHQ = 64 + Math.max(file * 2 + audio * (2 + sourceRate / 22050), file + audio * 4 + 400, file + audio * 8);
+  const hqFits = (device.memoryGiB ?? 4) > 2 && peakHQ <= (device.memoryGiB ? budget : 550);
+  const hqRate = speed('spleeter');
+  const useHQ = hqFits && !interrupted && (!hqRate || hqRate * duration + 8 <= target);
+  const model: CompactVocalModel = automatic ? useHQ ? 'spleeter' : 'open-unmix-clean' : selection;
+  const allowed = model === 'spleeter' ? hqFits : model === 'blend' ? blendFits : peak(model === 'mdx23c' ? 320 : 205) <= budget;
   const rate = speed(model);
   const estimate = rate === undefined ? undefined : Math.ceil(8 + rate * duration);
   const reason = !allowed ? 'This song may use more memory than this phone can spare.'

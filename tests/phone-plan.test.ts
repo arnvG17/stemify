@@ -16,7 +16,7 @@ it('keeps Windows touchscreen laptops local even with a coarse pointer', () => {
 it('budgets the entire recording including playback and decoder scratch', () => {
   expect(timeTarget(90)).toBe(300);
   expect(timeTarget(420)).toBe(420);
-  expect(phoneChoice(device, info, 'auto', false).model).toBe('blend');
+  expect(phoneChoice(device, info, 'auto', false).model).toBe('spleeter');
   expect(phoneChoice(device, info, 'auto', true).model).toBe('open-unmix-clean');
   expect(phoneChoice({ ...device, memoryGiB: 1 }, info, 'auto', false).allowed).toBe(false);
   expect(phoneChoice({ ...device, memoryGiB: 2 }, info, 'auto', false).allowed).toBe(true);
@@ -26,7 +26,7 @@ it('budgets the entire recording including playback and decoder scratch', () => 
 it('prefers a measured fast local model and flags slow phones before decoding', () => {
   const map = new Map();
   vi.stubGlobal('localStorage', { getItem: map.get.bind(map), setItem: map.set.bind(map) });
-  rememberSpeed('blend', 2);
+  rememberSpeed('spleeter', 2);
   expect(phoneChoice(device, info, 'auto', false)).toMatchObject({ model: 'open-unmix-clean', reason: '' });
   rememberSpeed('open-unmix-clean', 2);
   expect(phoneChoice(device, info, 'auto', false).reason).toContain('longer');

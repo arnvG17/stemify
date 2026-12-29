@@ -1,0 +1,237 @@
+[data-theme="light"] .studio.paper {
+  --bg:#f7f6f2;
+  --ink:#161615;
+  --raised:#fffefb;
+  --elevated:#eeede7;
+  --line:#dad9d3;
+  --muted:#64635e;
+  --orange:#ff653d;
+  --violet:#b9adff;
+  --green:var(--ink);
+  --soft-accent:#edeae3;
+  --studio-edge:var(--line);
+  --studio-well:var(--bg);
+  --studio-selected:var(--elevated);
+  --studio-accent:var(--ink);
+  --page-backdrop:var(--bg);
+  --display-font:Satoshi,"Segoe UI",sans-serif;
+  --tool-color:var(--orange);
+  color:var(--ink);
+  background:var(--bg);
+}
+.studio.paper[data-tool=vocals] { --tool-color:var(--violet) }
+.studio.paper[data-tool=tempo] { --tool-color:#ffda75 }
+.studio.paper[data-tool^=yt] { --tool-color:#b5d6ed }
+.paper .desk { font:500 16px Satoshi, sans-serif; letter-spacing:-.02em; padding-bottom:0; --line:#dad9d3 }
+:where(.paper) .desk :is(h1,h2) { margin:0; color:inherit; font-family:Satoshi,sans-serif; text-wrap:initial }
+.paper :is(.page-heading,.intro) h1 em { font-family:"Instrument Serif",Georgia,serif; font-weight:400; letter-spacing:-.045em }
+:where(.paper) .desk button { padding:0; border:0; background:transparent; color:inherit }
+.paper .desk :is(a,button) { text-decoration:none }
+.paper .desk button:hover:not(:disabled) { filter:none }
+.paper .desk small { display:block; color:var(--muted); font-size:14px; line-height:1.4; margin-top:3px }
+.paper .identity { display:flex; align-items:center; gap:8px }
+.paper .identity .wordmark { font-weight:900; letter-spacing:-.075em; font-size:31px; gap:7px }
+.paper .paper-head header { display:flex; align-items:center; gap:16px; justify-content:space-between; border-bottom:1px solid var(--line) }
+.paper .paper-head nav { display:flex; align-items:center; font-size:15px }
+.paper .paper-head .quick-tools {
+  position: static;
+  transform: none;
+  justify-content: safe center;
+  gap: 6px;
+  padding: 8px 3px;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.paper .paper-head .quick-tools a {
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.paper .paper-head .quick-tools a:hover { background: var(--elevated); color: var(--ink); }
+.paper .paper-head .quick-tools a[aria-current='page'] {
+  background: color-mix(in srgb, var(--tool-color) 25%, var(--bg));
+  color: var(--ink);
+}
+.paper .paper-head .quick-tools a:focus-visible { outline-offset: -2px; }
+.paper .desk .utilities .icon-button {border:0;margin:0;padding:0; background:transparent}
+.paper .desk .icon-button { display:inline-flex; width:36px; height:36px; justify-content:center; padding:0; color:var(--ink) }
+.paper .desk .topbar-menu { display:none }
+.paper .utilities .unilab-link { margin:0 6px 0 0; padding:0 18px 0 0; border:0; border-right:1px solid #cccac3; border-radius:0; font-size:15px; font-weight:650 }
+.paper .desk .utilities .icon-button:hover {background:var(--elevated)}
+.paper .light-landing .workspace {max-width:none;padding:0 0 56px; margin:0; background:transparent}
+.paper .paper-home { max-width:1160px }
+.paper .paper-home .intro { display:flex; align-items:center; justify-content:space-between; padding:0 }
+.paper .desk .pill { border:1px solid #c6c5bf; padding:0 22px }
+.paper .desk .dark { color:white; background:var(--ink); border-color:var(--ink) }
+.paper .desk .pill:hover { background:#eae9e3 }
+.paper .desk .dark:hover { background:#363633 }
+.paper .desk .tool { border:0; padding:0; background:var(--color); color:var(--ink); cursor:pointer }
+.paper .desk .tool strong { text-wrap:nowrap }
+.paper .desk .waveform {background:none; padding:0; border-radius:0; width:100%; max-width:100%; overflow:hidden; height:36px; gap:1px}
+.paper .desk .waveform i {min-width:0; flex:1}
+.paper .desk .tag { background:color-mix(in srgb,var(--color) 24%,var(--bg)) }
+.paper .desk .recents { justify-content:space-between }
+.paper .desk .shortcuts { display:grid; grid-template-columns:1fr 1fr; gap:20px }
+.paper .shortcuts button { border:1px solid var(--line); border-radius:18px; padding:22px 24px; text-align:left; gap:16px; font-size:19px }
+.paper .shortcuts button:hover, .paper button.real-track:hover { background:var(--elevated) }
+.paper .shortcuts button > svg:first-child { background:var(--orange); padding:12px; width:48px; height:48px; border-radius:14px }
+.paper .shortcuts button + button > svg:first-child { background:var(--violet) }
+.paper .shortcuts span { flex:1 }
+.paper .shortcuts small { font-weight:500 }
+.paper .project-shelf {border-top:1px solid var(--line)}
+.paper .desk .real-track { display:grid; text-align:left; width:100%; grid-template-columns:52px minmax(0,1fr) 24% 20% 28px; padding:14px 0; gap:16px; border-bottom:1px solid var(--line) }
+.paper .desk .real-track:last-child {margin-bottom:20px}
+.paper .desk .search {display:flex;align-items:center;gap:8px;margin-bottom:16px}
+.paper .desk .search input { width:100%; background:none; border:0; padding:12px 0 }
+.paper dialog .desk {width:100%;padding:0}
+.paper dialog .real-track {grid-template-columns:52px minmax(0,1fr) 26px}
+.paper dialog .real-track :is(.waveform,.tag) { display:none }
+.paper .paper-tour {margin:50px auto 0; padding-top:4px; border-top:1px solid var(--line)}
+.paper .paper-tour .studio-walkthrough {max-width:900px; background:transparent; margin:auto; padding:0}
+.paper .paper-tour .walkthrough-toolbar h2 {position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden}
+.paper .paper-tour .studio-walkthrough .walkthrough-toolbar {justify-content:center; margin:0 0 10px}
+.paper .studio-walkthrough .walkthrough-controls .walkthrough-toggle {background:var(--ink);color:var(--bg)}
+.paper .paper-tour select {width:auto; border-radius:40px; padding:10px 16px; font-size:15px}
+.paper .desk .sheet { text-align:left }
+
+.paper .desk .sheet button { display:inline-flex; align-items:center; justify-content:center; padding-inline:12px }
+.paper .desk .sheet .primary-button { background:var(--ink); color:white }
+.paper .desk .youtube-import { margin-top:20px; width:100%; max-width:100% }
+.paper .desk .youtube-body { width:100%; padding:0; background:none; border:0 }
+.paper .desk .youtube-import input { color:var(--ink); background:white; width:100%; padding:12px; border:1px solid var(--line); border-radius:12px }
+
+.paper .desk .tool-copy {text-wrap:pretty}
+
+.paper .desk .buttons {display:flex; align-items:center; gap:12px}
+.paper .desk .row {display:flex; align-items:center; justify-content:space-between}
+
+.paper .studio-shell .workspace { max-width:1160px; width:90%; padding:0 0 48px; border-radius:0; background:none }
+.paper .studio-shell .page-heading { padding:clamp(32px,5vh,64px) 0 32px; align-items:center }
+.studio.paper:not(.hero-page) .studio-shell .page-heading h1 {
+  font-family: Satoshi, sans-serif;
+  font-size: clamp(54px, 5.8vw, 84px);
+  font-weight: 600;
+  letter-spacing: -.075em;
+  line-height: 1;
+}
+.paper .studio-shell .page-heading h1:after {content:"";display:inline-block; background:var(--tool-color);width:.12em;height:.12em;border-radius:50%;margin-left:.06em}
+.paper .studio-shell .page-heading p {color:var(--muted);font:500 17px/1.4 Satoshi,sans-serif}
+.paper .studio-shell :is(.studio-session-empty,.downloader-session) { grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start }
+.paper .studio-session > .device-check {grid-column:1/-1}
+.studio.paper .studio-shell :is(.audio-upload-card,.youtube-downloader,.mixer-card,.tempo-workspace,.device-check,.studio-walkthrough) {
+  border:1px solid var(--line); background:var(--raised); border-radius:24px; padding:26px; box-shadow:none; width:100%; min-width:0;
+}
+.studio.paper .studio-shell .studio-walkthrough { background:var(--tool-color); border-color:transparent; color:var(--ink); overflow:hidden }
+.paper .studio-walkthrough .walkthrough-toolbar { margin:0 0 18px; padding:0; border:0 }
+.paper .studio-walkthrough h2 {font:700 clamp(23px,2.2vw,34px)/1.1 Satoshi,sans-serif; letter-spacing:-.055em;color:var(--ink)}
+.paper .studio-walkthrough video { width:100%;display:block; aspect-ratio:1.6; background:var(--bg);border-radius:12px;box-shadow:0 8px 22px #16161524 }
+.paper .studio-shell .studio-track .audio-upload-card { margin:0; max-width:none }
+.paper .studio-shell :is(.primary-button,.round-play) { background:var(--ink); color:white; border-radius:32px }
+.paper .studio-shell .primary-button:hover:enabled {background:#343432}
+.paper .studio-shell :is(.secondary-button,.text-button,.icon-button,.control-icon,.downloader-icon,.control-icon.purple) {color:var(--ink)}
+.paper .studio-shell :is(.secondary-button,.format-select select,.pitch-step,.tempo-presets button) {border:1px solid var(--line);border-radius:26px;background:var(--bg);color:var(--ink)}
+.paper .studio-shell :is(h2,h3) {font-family:Satoshi,sans-serif;letter-spacing:-.04em}
+.paper .studio-shell .upload-choices .file-upload-tile {
+  --upload-outline:var(--tool-color);
+  --upload-surface:var(--bg);
+  border:1px dashed #bcbab1; border-radius:16px; color:var(--ink);
+}
+.paper .studio-shell .upload-choices .file-upload-tile:hover,
+.paper .studio-shell .upload-choices .file-upload-tile[aria-expanded=true] {
+  background:color-mix(in srgb,var(--tool-color) 12%,var(--bg));
+  border-color:var(--ink);
+}
+.paper .studio-shell .upload-tile svg {width:36%;height:36%}
+.paper .studio-shell .upload-tile { box-shadow:0 6px 12px #16161518 }
+.paper .studio-shell .upload-tile-outline { border-color:var(--ink);opacity:.5 }
+.paper .studio-shell .youtube-toggle .upload-tile {background:var(--ink)}
+.paper .studio-shell .drop-caption {font-size:clamp(18px,2vw,26px);letter-spacing:-.04em}
+.paper .studio-shell .upload-prompt small {color:var(--muted)}
+.paper .studio-shell .upload-choices {max-width:none}
+.paper .studio-shell .youtube-body input {font-size:16px}
+.paper .studio-shell .file-hint {font-size:13px;color:var(--muted)}
+.paper .studio-shell .upload-tile-stack {width:min(74px,26cqw);height:min(74px,26cqw)}
+.paper .studio-shell .upload-choices .file-upload-tile {aspect-ratio:auto; min-height:clamp(212px,21vw,286px); gap:28px}
+.paper .studio-shell .upload-choices .upload-card-actions {margin:0}
+.paper .studio-shell .audio-upload-card.upload-choices { background:var(--raised); border:1px solid var(--line); border-radius:24px; padding:24px }
+.paper .studio-shell .device-check { align-self:start }
+.paper .studio-shell .source-upload-card .primary-button {width:100%;font-size:16px}
+.paper .studio-track:has(.upload-choices) + .studio-walkthrough {align-self:start}
+.paper .workspace .studio-session-empty:has(.device-check) {grid-template-rows:auto auto}
+.paper .workspace .studio-session-empty:has(.device-check) .studio-walkthrough {grid-column:2;grid-row:1/3}
+.paper .workspace .studio-session-empty > .device-check {grid-column:1}
+.paper .studio-walkthrough .walkthrough-toolbar {border:0}
+.paper .studio-walkthrough .walkthrough-toolbar h2 {margin:0}
+.paper .studio-shell .studio-track {width:100%}
+.paper .desk .utilities .topbar-explain {border:none; padding:0; margin:0; font-size:0}
+.paper .desk .utilities .icon-button {border-radius:50%; margin:0; border:0;}
+
+.paper .studio-shell :is(.upload-tile,.upload-file-mark,.control-icon,.downloader-icon) {color:var(--ink); background:var(--tool-color);border-radius:14px}
+.paper .studio-shell :is(.uploaded-audio,.operation-card,.tempo-card,.stem-lane,.target-bpm input,.youtube-body) {background:var(--bg);border-color:var(--line);color:var(--ink)}
+.paper .studio-shell :is(.tempo-track,.channel-heading,.mixer-heading,.stem-controls,.key-row) {border-color:var(--line)}
+.paper .studio-shell :is(.pitch-control strong,.target-key strong,.target-bpm input,.range-labels strong,.stem-title strong,.stem-volume-row output) {color:var(--ink)}
+.paper .studio-shell .stem-switches button.active {color:var(--ink); background:var(--tool-color); border-color:transparent}
+.paper .studio-shell :is(.tempo-range,.stem-volume-row input) {accent-color:var(--orange)}
+.paper .studio-shell .stem-lane {border-radius:16px}
+.paper .studio-shell .waveform {background:color-mix(in srgb,var(--stem-color) 13%,#fff)}
+.paper .bottom-player {background:#fffefa; border-top:1px solid var(--line)}
+.paper .bottom-player .round-play {background:var(--ink);color:white}
+.paper .bottom-player .record-icon {background:var(--tool-color);color:var(--ink);border-radius:50%}
+.paper .bottom-player input {accent-color:var(--orange)}
+.paper .studio-shell .downloader-icon {padding:12px}
+.paper .studio-shell .studio-session > .device-check {padding:20px 24px}
+.paper .workspace-footer {margin-top:24px}
+@media(max-width:1080px) {
+  .paper .desk .utilities .unilab-link { display:none }
+  .studio.paper .studio-shell :is(.audio-upload-card,.youtube-downloader,.mixer-card,.tempo-workspace,.device-check,.studio-walkthrough) {padding:18px}
+}
+@media(max-width:940px) {
+  .paper .workspace .studio-session-empty:has(.device-check) .studio-walkthrough {grid-column:auto;grid-row:auto}
+  .paper .desk .utilities .topbar-menu {display:flex}
+  .paper .desk .utilities .topbar-models {display:none}
+  .paper .desk .utilities .unilab-link {display:none}
+  .paper .studio-shell :is(.studio-session-empty,.downloader-session) { grid-template-columns: minmax(0,1fr) }
+  
+  .paper .desk nav {left:52%}
+  .paper .desk .tool-copy {font-size:4.6cqw}
+}
+@media(max-width:720px) {
+  .paper .studio-shell .audio-upload-card.upload-choices { border-radius:18px; padding:12px }
+  .paper .studio-shell .upload-choices .file-upload-tile { min-height:162px; gap:14px; padding:8px }
+  .paper .studio-shell .upload-tile-stack {width:52px;height:52px}
+  .paper .studio-shell .drop-caption {font-size:16px}
+  .paper .studio-shell .file-hint {font-size:11px}
+  .paper .studio-shell .upload-prompt {gap:4px}
+  .paper .paper-head header nav {display:none}
+  .paper .paper-head .quick-tools a {padding-inline:10px;font-size:14px}
+  .paper .desk .shortcuts {grid-template-columns:1fr; gap:12px}
+  .paper .desk .shortcuts button {padding:16px;font-size:17px}
+  .paper .desk .real-track {grid-template-columns:46px minmax(0,1fr) 28px; gap:12px}
+  .paper .real-track :is(.waveform,.tag) {display:none}
+  .paper .desk .tool-copy {font-size:max(13px,3.65cqw);width:48%}
+  .paper .desk .tool-copy strong {font-size:7.7cqw}
+  .paper .studio-shell .page-heading {flex-wrap:wrap;padding-block:30px 22px}
+  .studio.paper:not(.hero-page) .studio-shell .page-heading h1 {font-size:clamp(44px,11.5vw,68px)}
+  .paper .studio-shell .page-heading p {font-size:15px}
+  .studio.paper .studio-shell :is(.studio-walkthrough,.mixer-card,.audio-upload-card,.youtube-downloader,.tempo-workspace,.device-check) {border-radius:18px; padding:16px}
+  .paper .desk .intro .buttons { gap:8px }
+  .paper .desk .pill {padding:0 14px}
+}
+@media(max-width:550px) {
+  .paper .paper-tour .recents {align-items:start;flex-direction:column}
+  .paper .desk .utilities .icon-button {height:40px; width:38px}
+  .paper .desk .pill {padding:0 7px}
+  .paper .desk .utilities .unilab-link {display:flex;padding:0;border:none;font-size:13px}
+  .paper .desk .utilities {gap:2px}
+  .paper .desk .identity > span {display:none}
+  .paper .identity .wordmark {font-size:26px}
+}
+@media(max-width:370px) {
+  .paper .desk .utilities .unilab-link {display:none}
+}

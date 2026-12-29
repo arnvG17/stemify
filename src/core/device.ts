@@ -13,6 +13,7 @@ export interface DevicePlan {
 const MiB = 1024 ** 2;
 const MARKER = 'stemify-processing-incomplete-v1';
 const vocalReason: Record<CompactVocalModel, string> = {
+  spleeter: 'Separate vocals and backing at 44.1 kHz on this phone.',
   blend: 'Open-Unmix and Spleeter run in two passes to reduce leakage in both tracks.',
   'open-unmix': 'Open-Unmix uses 22.05 kHz audio to reduce memory use.',
   'open-unmix-clean': 'Open-Unmix favours confident estimates to reduce spill in both tracks.',
@@ -39,7 +40,8 @@ function compactVocalModel(tool: Tool, mobile: boolean, model: VocalModel): Comp
 /** Device signals choose the engine and memory-retention settings, not clip length. */
 export function planDevice(capabilities: DeviceCapabilities, requested: Backend = 'auto', recovering = false, tool: Tool = 'stems', model: VocalModel = 'auto'): DevicePlan {
   const { mobile, memoryGiB, cores, gpu, maxBufferSize, maxStorageBufferBindingSize } = capabilities;
-  const compact = compactVocalModel(tool, mobile, model);
+  const compact = mobile && tool === 'vocals' && model === 'auto' && !recovering && (memoryGiB ?? 4) > 2
+    ? 'spleeter' : compactVocalModel(tool, mobile, model);
   if (compact && memoryGiB !== undefined && memoryGiB <= 1) return {
     tier: 'limited', backend: 'wasm', label: 'Separation limited', reason: 'This phone reports too little memory for vocal removal. Try a laptop.',
     lowMemory: true, allowed: false, maxDuration: 0, maxFileBytes: MAX_FILE_BYTES, maxResultBytes: MAX_RESULT_BYTES,

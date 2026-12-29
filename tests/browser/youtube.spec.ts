@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, devices, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { parseBuffer } from 'music-metadata';
 import { videoLookupFixture } from './video-fixture';
@@ -133,17 +133,20 @@ test('downloads the retrieved MP3 and then imports it without another provider r
   expect(state.requests).toBe(1);
 });
 
-test('phone imports MP3 after startup without fetching a lazy format parser', async ({ page }) => {
-  test.skip(process.env.STEMIFY_TEST_PREVIEW !== '1', 'Checks the production bundle.');
-  await page.setViewportSize({ width: 390, height: 844 });
-  const requests: string[] = [];
-  await page.route(/\/assets\/[^/]*Parser[^/]*\.js/, route => { requests.push(route.request().url()); return route.abort(); });
-  await importerFixture(page);
-  await page.getByLabel('YouTube video link').fill('https://youtu.be/BaW_jenozKc');
-  await page.getByRole('button', { name: 'Import audio', exact: true }).click();
-  await expect(page.locator('.tempo-track strong')).toHaveText('Imported test tone.mp3', { timeout: 15000 });
-  await expect(page.getByLabel('Original BPM')).toBeEnabled({ timeout: 15000 });
-  expect(requests).toEqual([]);
+test.describe('Android production bundle', () => {
+  const { defaultBrowserType: _browser, ...phone } = devices['Pixel 7'];
+  test.use(phone);
+  test('phone imports MP3 after startup without fetching a lazy format parser', async ({ page }) => {
+    test.skip(process.env.STEMIFY_TEST_PREVIEW !== '1', 'Checks the production bundle.');
+    const requests: string[] = [];
+    await page.route(/\/assets\/[^/]*Parser[^/]*\.js/, route => { requests.push(route.request().url()); return route.abort(); });
+    await importerFixture(page);
+    await page.getByLabel('YouTube video link').fill('https://youtu.be/BaW_jenozKc');
+    await page.getByRole('button', { name: 'Import audio', exact: true }).click();
+    await expect(page.locator('.tempo-track strong')).toHaveText('Imported test tone.mp3', { timeout: 15000 });
+    await expect(page.getByLabel('Original BPM')).toBeEnabled({ timeout: 15000 });
+    expect(requests).toEqual([]);
+  });
 });
 
 test('accepts a video near the ten-minute boundary and keeps downloader controls within phone width', async ({ page }) => {

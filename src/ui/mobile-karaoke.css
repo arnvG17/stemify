@@ -1,0 +1,35 @@
+.phone-model-info, .phone-karaoke p, .phone-ready span {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.phone-model-info { margin: 0 0 12px; }
+.phone-karaoke { margin: 12px 0 16px; }
+.phone-reduction, .phone-files, .phone-ready, .phone-compare {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.phone-reduction { justify-content: space-between; font-size: 14px; }
+.phone-reduction button { color: inherit; text-decoration: underline; text-underline-offset: 3px; min-height: 42px; }
+.phone-files, .phone-ready { margin-top: 12px; }
+.phone-files button, .phone-compare button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1 1 auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px 10px;
+  min-height: 44px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.phone-ready span { flex: 1; min-width: 110px; }
+.phone-compare { margin: 0 0 14px; padding: 4px; background: color-mix(in srgb, currentColor 7%, transparent); border-radius: 14px; }
+.phone-compare button { flex: 1; border: none; }
+.phone-compare button[aria-pressed=true] { background: var(--green); color: #062b12; }
+:root[data-theme=light] .phone-compare button[aria-pressed=true] { background: #193d2a; color: white; }

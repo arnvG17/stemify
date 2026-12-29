@@ -4,8 +4,8 @@ import { LoadingProgress } from '../components/ui/media-loaders';
 import './processing-status.css';
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${Math.floor(seconds % 60).toString().padStart(2, '0')}`;
-export function ProcessingStatus({ operation, stage, progress, etaSeconds, tool, onCancel, startedAt, etaAt, server }: {
-  startedAt?: number; etaAt?: number; server?: boolean; operation: Operation; stage?: Stage; progress: number; etaSeconds?: number; tool: Tool; onCancel: () => void;
+export function ProcessingStatus({ detail, operation, stage, progress, etaSeconds, tool, onCancel, startedAt, etaAt, server }: {
+  detail?: string; startedAt?: number; etaAt?: number; server?: boolean; operation: Operation; stage?: Stage; progress: number; etaSeconds?: number; tool: Tool; onCancel: () => void;
 }) {
   const [mounted] = useState(Date.now), [elapsed, setElapsed] = useState(0);
   const started = startedAt ?? mounted;
@@ -20,7 +20,7 @@ export function ProcessingStatus({ operation, stage, progress, etaSeconds, tool,
   const separating = operation === 'separating';
   const title = stage === 'checking' ? 'Checking this phone' : stage === 'uploading' ? 'Sending your song' :
     server && stage === 'initializing' ? 'Starting the server' : server && stage === 'encoding' ? 'Saving both tracks' :
-    server ? 'Separating on the server' : stage === 'decoding' ? 'Reading your song' : stage === 'downloading' ? 'Getting the model ready' :
+    server ? 'Separating on the server' : stage === 'decoding' ? 'Reading your song' : stage === 'downloading' ? detail || 'Getting the model ready' :
     stage === 'loading' || stage === 'initializing' || stage === 'verifying' ? 'Preparing separation' :
     stage === 'reconstructing' ? 'Finishing your tracks' : separating ? (tool === 'vocals' ? 'Separating vocals & music' : 'Separating your song') :
     operation === 'analysing' ? 'Finding BPM & key' : operation === 'preview' ? 'Preparing your preview' : 'Preparing your download';

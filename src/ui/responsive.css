@@ -73,7 +73,7 @@
   .downloader-input-row input { flex-basis: 100%; }
   .downloader-input-row .primary-button { flex: 1; }
   .downloader-result { padding: 16px; flex-wrap: wrap; }
-  .downloader-result .secondary-button { width: 100%; justify-content: center; }
+  .downloader-result .secondary-button, .downloader-result .primary-button { width: 100%; justify-content: center; }
   .downloader-thumbnail { flex-direction: column; align-items: stretch; gap: 16px; padding: 12px; }
   .downloader-thumbnail img { width: 100%; }
   .downloader-thumbnail strong { font-size: 16px; }
@@ -178,14 +178,4 @@
     padding-left: max(24px, env(safe-area-inset-left));
     padding-right: max(24px, env(safe-area-inset-right));
   }
-}
-
-/* Keep phone controls easy to focus without Safari's small-text zoom. */
-@media (pointer: coarse) {
-  .downloader-input-row input,
-  .youtube-import-form > input,
-  .format-select select { min-height: 44px; font-size: 16px; }
-  .stem-switches button { min-width: 44px; min-height: 44px; }
-  .stem-download, .waveform-uploader .remove-upload { min-width: 44px; min-height: 44px; }
-  .waveform.seekable { touch-action: pan-y; }
 }

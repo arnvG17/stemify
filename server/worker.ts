@@ -49,7 +49,11 @@ async function downloadMedia(video: string, signal: AbortSignal, audio: boolean,
   } else {
     const endpoint = new URL('https://prexzyapis.com/download/ytdlv8'); endpoint.searchParams.set('url', video);
     const resolved = await fetch(endpoint, { signal: audio ? AbortSignal.any([timed, AbortSignal.timeout(25_000)]) : timed, redirect: 'manual', headers: { Accept: 'application/json' } });
-    if (resolved.status === 401 || resolved.status === 403) {
+    if (resolved.status !== 429 && !resolved.ok && resolved.headers.has('Retry-After')) {
+      await resolved.body?.cancel();
+      return json(503, failure, {}, { 'Retry-After': resolved.headers.get('Retry-After') || '60' });
+    }
+    if (resolved.status >= 400 && resolved.status < 500 && resolved.status !== 429) {
       await resolved.body?.cancel();
       return json(503, 'The provider declined this request. Try a different public video.', {}, { 'X-Stemify-Retry': 'no' });
     }
@@ -108,7 +112,7 @@ async function streamMedia(target: URL, audio: boolean, title: string, timed: Ab
     if (!next || mediaType(next, audio) !== type) return json(502, failure, {}, { 'X-Stemify-Retry': 'no' });
     target = next;
   }
-  if (response?.status === 429) {
+  if (response?.status === 429 || (response && !response.ok && response.headers.has('Retry-After'))) {
     await response.body?.cancel();
     return json(429, 'The video service is busy.', {}, { 'Retry-After': response.headers.get('Retry-After') || '60' });
   }
@@ -116,7 +120,7 @@ async function streamMedia(target: URL, audio: boolean, title: string, timed: Ab
     await response.body?.cancel();
     return json(502, 'The video host declined this download. Try a different public video.', {}, { 'X-Stemify-Retry': 'no' });
   }
-  if (!response?.ok || !response.body || response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== type) {
+  if (response?.status !== 200 || !response.body || response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== type) {
     await response?.body?.cancel();
     return;
   }
@@ -140,13 +144,17 @@ async function streamChecked(response: Response, type: string, duration: number,
 
 // Only pass the normalized public video link. Never send a media URL,
 // cookies, user credentials or the app's local recording to Samplecut.
-async function samplecut(video: string, signal: AbortSignal, secret: string): Promise<Response | undefined> {
+async function samplecut(video: string, signal: AbortSignal, secret?: string): Promise<Response | undefined> {
   const response = await fetch('https://api.samplecut.app/v1/downloads', {
     method: 'POST', redirect: 'manual', signal: AbortSignal.any([signal, AbortSignal.timeout(210_000)]),
-    headers: { 'Content-Type': 'application/json', 'X-Client-Name': 'Stemify', Authorization: 'Bearer ' + secret },
+    headers: { 'Content-Type': 'application/json', 'X-Client-Name': 'Stemify', Accept: 'audio/mpeg', ...(secret ? { Authorization: 'Bearer ' + secret } : {}) },
     body: JSON.stringify({ url: video, format: 'mp3', response: 'file' }),
   });
-  if (!response.ok || !response.body || response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'audio/mpeg') {
+  if (response.status === 429 || (!response.ok && response.headers.has('Retry-After'))) {
+    await response.body?.cancel();
+    return json(429, 'The MP3 service is busy.', {}, { 'Retry-After': response.headers.get('Retry-After') || '60' });
+  }
+  if (response.status !== 200 || !response.body || response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'audio/mpeg') {
     await response.body?.cancel();
     return;
   }
@@ -172,6 +180,7 @@ async function importAudio(video: string, signal: AbortSignal, supplied: { media
     const backup = await samplecut(video, signal, secret);
     if (backup) { await primary.body?.cancel(); return backup; }
   } catch (error) { if (signal.aborted) throw error; }
+  primary.headers.set('X-Stemify-Retry', 'browser');
   return primary;
 }
 
@@ -230,7 +239,7 @@ const handler = {
     if (request.method !== 'POST') return json(405, 'Use POST to download media.');
     if (!request.headers.get('Content-Type')?.startsWith('application/json')) return json(415, 'Send a YouTube link as JSON.');
     try {
-      let browserRetry = false, conversionFailed = false;
+      let browserRetry = false, conversionFailed = false, hosted = false;
       let video: string, supplied: { mediaUrl: unknown; title: unknown } | undefined;
       try {
         const body = JSON.parse(await readLimited(request.body, 8192));
@@ -238,14 +247,15 @@ const handler = {
         if (body.mediaUrl !== undefined) supplied = { mediaUrl: body.mediaUrl, title: body.title };
         browserRetry = body.browserRetry === true;
         conversionFailed = body.conversionFailed === true;
+        hosted = body.encoding === 'mp3';
       }
       catch (error) { return json(error instanceof RangeError ? 413 : 400, error instanceof SyntaxError ? 'Invalid import request.' : error instanceof Error ? error.message : 'Paste a YouTube video link.'); }
       const limit = await env.YOUTUBE_LIMIT.limit({ key: request.headers.get('CF-Connecting-IP') || 'unknown' });
       if (!limit.success) return json(429, 'Too many download attempts. Please wait a minute and try again.', {}, { 'Retry-After': '60' });
       if (videoDownload) return await downloadMedia(video, request.signal, false, supplied);
       const backupKey = (env as Env & { SAMPLECUT_API_KEY?: string }).SAMPLECUT_API_KEY;
-      if (conversionFailed && !supplied) {
-        if (backupKey) {
+      if ((conversionFailed || hosted) && !supplied) {
+        if (backupKey || hosted) {
           const backup = await samplecut(video, request.signal, backupKey);
           if (backup) return backup;
         }

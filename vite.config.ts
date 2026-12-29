@@ -26,7 +26,7 @@ export default defineConfig({
   server: { headers, port: 5173, strictPort: true },
   preview: { headers, port: 4173, strictPort: true },
   environments: {
-    client: { build: { rolldownOptions: { input: { index: resolve('index.html'), explain: resolve('explain.html') } } } },
+    client: { build: { rolldownOptions: { input: { index: resolve('index.html'), studio: resolve('studio.html'), library: resolve('library.html'), transfer: resolve('transfer.html'), insights: resolve('insights.html'), explain: resolve('explain.html') } } } },
   },
   build: {    target: 'es2022',
     rolldownOptions: { output: { codeSplitting: { groups: [
